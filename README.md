@@ -1,0 +1,69 @@
+# BOUAKRO DIGITAL — V1.0
+Portail de gestion du village de BOUAKRO (Diabo, Côte d’Ivoire). Source autonome HTML/CSS et Worker JavaScript, sans compilation front-end.
+
+## 1. Préparation Cloudflare
+- Prérequis : compte Cloudflare disposant des droits sur les ressources fournies, Node.js et npm pour le déploiement en ligne de commande.
+- D1 : city_d1, identifiant 1d3c42a7-40dd-43a5-b7fe-fe2e45b1ed04
+- KV : city_kv, identifiant bf7a90b53d0f4839a5e8a1ad06c1b837
+- R2 : créer un bucket privé nommé bouakro-media. Ne pas activer l’accès public. Binding city_r2.
+- Les bindings exacts figurent dans wrangler.toml. Les identifiants sont des références de ressources et ne remplacent pas l'autorisation de votre compte.
+
+## 2. Installation
+Décompresser le ZIP et ouvrir le dossier bouakro dans un terminal.
+
+    npm install
+    npx wrangler login
+    npx wrangler r2 bucket create bouakro-media
+    npx wrangler pages project create bouakro-digital
+    npx wrangler d1 migrations apply city_d1 --remote
+    npx wrangler pages deploy public --project-name bouakro-digital
+
+Si les ressources/projets existent déjà, ne pas les recréer. Avant d'appliquer la migration à une base existante, faire une sauvegarde D1. Les tables préfixées bk_ sont créées sans DROP ni DELETE. Vérifier l'absence de collision avec un ancien schéma bk_. Autre méthode : exécuter schema.sql dans la console D1 (ne pas exécuter les deux méthodes inutilement).
+Dans Cloudflare Pages, vérifier les bindings D1, KV et R2 et les associer aux ressources ci-dessus pour chaque environnement utilisé. Le fichier _worker.js doit être à la racine du dossier public déployé. Ne pas déployer le dossier migrations comme ressources statiques.
+
+## 3. Secrets obligatoires (avant première connexion)
+Dans Pages > Settings > Variables and Secrets (Production), créer :
+- ADMIN_EMAIL : votre adresse électronique.
+- ADMIN_PASSWORD : mot de passe fort, aléatoire, au moins 16 caractères. Ne pas le mettre dans le code, le ZIP ou Git.
+- CODE_PEPPER : valeur secrète aléatoire, au moins 32 caractères, à conserver durablement dans un coffre. Génération locale possible : node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+Ces valeurs sont lues uniquement côté Worker. Configurer les variables dans Preview aussi si vous utilisez un aperçu. Redéployer après configuration. Aucun mot de passe par défaut.
+
+Accéder à l'adresse Pages, cliquer Super Administrateur, saisir votre email et mot de passe. L'authentification de la V1 repose sur un secret Cloudflare et des sessions D1. Pour un usage réel avec des dossiers sensibles, effectuer un audit sécurité, ajouter MFA (par exemple un dispositif d'accès compatible avec les deux espaces) et organiser la protection des données avant le recensement.
+
+## 4. Utilisation
+1. Créer une famille et indiquer le chef.
+2. Ajouter les membres. Un matricule permanent est attribué et un code secret de 32 caractères est généré une seule fois à l'écran. Remettre ce code en privé. Ne pas utiliser le matricule comme mot de passe.
+3. Dans la fiche, ajouter les relations parent/enfant/conjoint. La relation inverse est calculée. L'arbre de descendance se consulte depuis la fiche ou le registre généalogique. Les cycles sont rejetés.
+4. Renseigner les biographies, les faits, photos et actes en PDF. Les fichiers sont privés dans R2. La V1 accepte JPEG, PNG, WebP et PDF, 10 Mo/fichier ; les PDF sont réservés au Super Administrateur. Les images ne sont partagées qu'avec autorisation explicite.
+5. Après consentement vérifié ou autorisation d'un représentant, cocher l'autorisation de consultation familiale dans la fiche. Un abonné ne voit que lui-même, ses descendants consentants et ses conjoints consentants. La fiche d'un tiers ne divulgue pas ses coordonnées. Les événements privés et données sensibles restent administratifs.
+6. Le membre ouvre l'onglet Population et renseigne le nom du chef de famille + son propre code.
+7. Les fonctions d'impression (et PDF via le navigateur) sont réservées à l'administration. Le filigrane, les restrictions CSS et le contrôle d'accès empêchent les impressions dans l'interface et dissuadent les reproductions, mais une capture d'écran ou une copie technique des pixels ne peut pas être garantie impossible sur le web.
+8. L'archivage est réversible depuis Corbeille. Les données sont conservées.
+
+## 5. Wave : abonnement ET cotisations
+Lien marchand fourni : https://pay.wave.com/m/M_ci_Enx-2JNAklk-/c/ci/?amount=
+- Abonnement mensuel : 1 100 F CFA, durée 30 jours.
+- Abonnement annuel : 10 500 F CFA, durée 365 jours.
+- Cotisation : le Super Administrateur ouvre une activité depuis Cotisations Wave (+ Créer), ou depuis un dossier de la chefferie via le bouton dédié. Il définit le montant par versement, l'objectif et la date limite.
+- Le lien Wave est construit avec le montant de l'activité. Le membre peut participer aux cotisations même sans abonnement actif. Il saisit ensuite la référence Wave. Ne pas transmettre le code d'accès à Wave.
+- Le statut reste En attente jusqu'à contrôle du compte marchand par l'administrateur. Vérifier le montant, la référence et la réception réelle (ne pas se fier à une capture).
+- Aucun webhook ni API Wave n'est fourni : validation manuelle obligatoire.
+- La base interdit les références dupliquées (y compris changement de casse). La confirmation d'un abonnement prolonge atomiquement sa durée dans D1. La validation d'une cotisation ne prolonge jamais un abonnement. Les recettes sont distinctes sur le tableau de bord et dans la trésorerie.
+- La date limite de collecte est informative : utiliser Clôturer pour fermer le paiement. Les déclarations en attente ne sont pas des recettes confirmées.
+- Ne pas déduire de l'ouverture du lien qu'un paiement a réussi.
+
+## 6. Sauvegardes
+Créer des sauvegardes D1 avant toute migration et régulièrement. Exemple :
+
+    npx wrangler d1 export city_d1 --remote --output sauvegarde-bouakro.sql
+
+Conserver aussi une copie privée des objets R2 et les paramètres KV. Protéger les exports chiffrés et limiter strictement leur accès. Tester la restauration dans une base distincte, jamais sur la base de production sans sauvegarde. Préserver CODE_PEPPER : sa perte rend les codes existants inutilisables ; une rotation impose de les réémettre.
+
+## 7. Vérification et périmètre
+Lancer npm test avec Node.js 22.13+ (tests utilisant SQLite natif). Les tests emploient un adaptateur D1 local et des doubles KV/R2, pas vos ressources de production. Le déploiement réel, les paiements en argent réel et les droits Cloudflare restent à vérifier.
+
+V1 opérationnelle au niveau du code : connexion, fiches, relations et arbre de descendants, faits, fichiers R2, listes imprimables, archives, espace population, formulaires Wave distincts, validation manuelle, registres par activité, publication publique et paramètres KV.
+
+Les modules sectoriels (foncier, projets, chefferie, quartiers, ménages, infrastructures, économie, éducation, solidarité, associations, événements, histoire, documents, courriers, demandes et trésorerie) sont des registres structurés partageant un moteur de gestion. Ils ne constituent pas encore des applications métiers approfondies (cartographie GPS, comptabilité complète en partie double, historique automatique des mandats, suivi budgétaire détaillé, livre de village automatisé, cartes QR, intégration SMS/WhatsApp, exports Excel et MFA ne sont pas inclus). Le rapport individuel est la fiche consolidée imprimable. Les rapports PDF sont réalisés par la fonction d'impression du navigateur. La durée d'abonnement retenue en V1 est de 30/365 jours, pas des mois calendaires. Pas de données fictives dans le schéma.
+
+Avant déploiement à grande échelle : validation de conformité locale, consentements explicites et documentés, revue sécurité, test d'accès avec plusieurs familles, test de fichiers réels, test de charge, plan de sauvegarde et de continuité.
