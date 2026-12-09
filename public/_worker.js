@@ -62,7 +62,7 @@ const assert=(condition,msg,status=400)=>{if(!condition)throw new Err(msg,status
 const active=s=>s?.role==='admin'||!!(s?.expiry&&s.expiry>new Date().toISOString().slice(0,19).replace('T',' '));
 function shell(s,title,body,path){
  const admin=s.role==='admin', base=admin?'/admin':'/population';
- const nav=admin?{ 'Pilotage':[['dashboard','Tableau de bord'],['population','Population'],['familles','Familles'],['genealogie','Généalogie']], 'Administration':Object.entries(modules).map(([k,v])=>[k,v[0]]), 'Finances et archives':[['cotisations','Cotisations Wave'],['paiements','Paiements'],['rapports','Rapports'],['parametres','Paramètres'],['archives','Corbeille'],['audit','Journal des opérations']]}:{'Mon espace':[['dashboard','Tableau de bord'],['profil','Mon profil'],['descendants','Mes descendants et conjoints'],['abonnement','Mon abonnement'],['cotisations','Cotisations Wave'],['paiements','Mes paiements'],['demandes','Mes demandes'],['evenements','Événements'],['projets','Projets'],['courriers','Communiqués']]};
+ const nav=admin?{ 'Pilotage':[['dashboard','Tableau de bord'],['population','Population'],['familles','Familles'],['genealogie','Généalogie']], 'Administration':Object.entries(modules).map(([k,v])=>[k,v[0]]), 'Finances et archives':[['cotisations','Cotisations Wave'],['paiements','Paiements'],['rapports','Rapports'],['parametres','Paramètres'],['archives','Corbeille'],['audit','Journal des opérations']]}:{'Mon espace':[['dashboard','Tableau de bord'],['profil','Mon profil'],['descendants','Mes descendants et conjoints'],['propositions','Propositions familiales'],['abonnement','Mon abonnement'],['cotisations','Cotisations Wave'],['paiements','Mes paiements'],['demandes','Mes demandes'],['evenements','Événements'],['projets','Projets'],['courriers','Communiqués']]};
  const menu=Object.entries(nav).map(([g,items])=>'<h4>'+esc(g)+'</h4>'+items.map(([k,v])=>link(base+'/'+k,v,path.startsWith(base+'/'+k)?'active':'')).join('')).join('');
  return page(title,'<div class="shell"><aside>'+brand+menu+'</aside><div><header class="top"><button class="menu-toggle secondary" data-menu aria-label="Afficher ou masquer le menu" aria-expanded="true">☰</button>'+brand+'<div class="actions"><span class="muted">'+(admin?'Super Administrateur':esc(s.name))+'</span>'+form(s,'/logout','','Déconnexion')+'</div></header><main class="main">'+body+'</main><footer class="foot">BOUAKRO DIGITAL · Commune de Diabo · Espace '+(admin?'administratif':'privé')+'</footer></div></div>'+(!admin?'<div class="watermark" aria-hidden="true">'+esc(ref(s.member_id)+' • '+new Date().toISOString().slice(0,16))+'</div>':''),admin?'admin':'population');
 }
@@ -81,11 +81,12 @@ function landing(admin,loginCsrf,description,mfaEnabled){
 }
 function age(b,d){const start=new Date(b),end=d?new Date(d):new Date();if(isNaN(start)||isNaN(end)||end<start)return 'Non renseigné';let a=end.getUTCFullYear()-start.getUTCFullYear();if(end.toISOString().slice(5,10)<start.toISOString().slice(5,10))a--;return a+' ans'}
 const memberFields=[['Nom et prénoms','name'],['Sexe','sex'],['Date de naissance','birth','date'],['Lieu de naissance','birthplace'],['Résidence actuelle','residence'],['Téléphone','phone'],['Email','email','email'],['Profession','profession'],['Niveau d’études','education'],['Situation matrimoniale','marital'],['Nationalité','nationality'],['Ménage','household'],['Date de décès','death','date'],['Lieu d’inhumation','burial'],['Biographie / description','biography','textarea']];
+const extendedFields=[['Village d’origine','origine'],['Adresse','adresse'],['Acte de naissance (référence)','acte'],['CNI (référence)','cni'],['Génération','generation'],['Rang de naissance','rang'],['Enfance','enfance'],['Parcours scolaire','scolarite'],['Parcours professionnel','carriere'],['Activités','activites'],['Traits de caractère','caractere'],['Réalisations','realisations'],['Contribution à la famille / communauté','contribution'],['Distinctions','distinctions'],['Témoignages','temoignages'],['Souvenirs','souvenirs']];
 export default {async fetch(req,env){
  const u=new URL(req.url), path=u.pathname.replace(/\/$/,'')||'/', parts=path.split('/').filter(Boolean);
  if(['/style.css','/app.js','/village.svg','/chef-bouakro.jpg','/chef-tenue-traditionnelle.jpg'].includes(path))return env.ASSETS.fetch(req);
  const db=env.city_d1;
- const sql=(q,...args)=>db.prepare(q).bind(...args), all=async(q,...args)=>(await sql(q,...args).all()).results, one=(q,...args)=>sql(q,...args).first(), run=(q,...args)=>sql(q,...args).run();
+ const sql=(q,...args)=>{const statement=db.prepare(q);return args.length?statement.bind(...args):statement}, all=async(q,...args)=>(await sql(q,...args).all()).results, one=(q,...args)=>sql(q,...args).first(), run=(q,...args)=>sql(q,...args).run();
  const audit=(s,action,d)=>run('INSERT INTO bk_audit(actor,action,detail) VALUES(?,?,?)',s.role==='admin'?'admin':ref(s.member_id),action,String(d));
  let s=null;
  try{
@@ -166,7 +167,7 @@ export default {async fetch(req,env){
   return !!r;
  };
  if(parts[0]==='media'){
-  const m=await one('SELECT * FROM bk_media WHERE id=?',parts[1]);assert(m,'Fichier introuvable',404);
+  const m=await one('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id WHERE m.id=? AND coalesce(fm.archived,0)=0',parts[1]);assert(m,'Fichier introuvable',404);
   assert(admin||(m.member_id&&m.shared&&await allowed(m.member_id)&&m.mime.startsWith('image/')),'Accès non autorisé',403);
   assert(env.city_r2,'R2 non configuré',503);const obj=await env.city_r2.get(m.id);assert(obj,'Fichier manquant',404);
   return new Response(obj.body,{headers:{...headers,'content-type':m.mime,'content-disposition':(m.mime.startsWith('image/')?'inline':'attachment')+'; filename="document-'+m.id+'"'}});
@@ -174,12 +175,173 @@ export default {async fetch(req,env){
  assert(parts[0]===s.role,'Accès interdit',403);
  if(mod==='dashboard'){
   if(admin){
-   const counts=await all("SELECT 'Population' title,count(*) n,'population' route FROM bk_members WHERE archived=0 UNION ALL SELECT 'Familles',count(*),'familles' FROM bk_families WHERE archived=0 UNION ALL SELECT 'Abonnements actifs',count(*),'population' FROM bk_members WHERE expiry>datetime('now') AND archived=0 UNION ALL SELECT 'Paiements à vérifier',count(*),'paiements' FROM bk_payments WHERE status='pending' UNION ALL SELECT 'Activités de cotisation',count(*),'cotisations' FROM bk_campaigns WHERE open=1 UNION ALL SELECT 'Projets',count(*),'projets' FROM bk_records WHERE module='projets' AND archived=0");
-   const sums=await one("SELECT coalesce(sum(CASE WHEN kind='contribution' THEN amount ELSE 0 END),0) contributions,coalesce(sum(CASE WHEN kind!='contribution' THEN amount ELSE 0 END),0) abonnements FROM bk_payments WHERE status='confirmed'");
-   return render('Tableau de bord',head('Tableau de bord',btn('/admin/population/nouveau','+ Ajouter un membre'))+'<div class="cards">'+counts.map(r=>'<a class="card" href="/admin/'+r.route+'"><div class="muted">'+esc(r.title)+'</div><div class="stat">'+r.n+'</div><small>Voir le registre →</small></a>').join('')+'</div><div class="grid">'+card('<h3>Cotisations encaissées</h3><div class="price">'+cash(sums.contributions)+'</div>')+card('<h3>Abonnements encaissés</h3><div class="price">'+cash(sums.abonnements)+'</div>')+'</div>');
+   // Independent static queries: one failing register must not hide the dashboard.
+   const metrics=[
+    ['Population','population',"SELECT COUNT(*) AS total FROM bk_members WHERE archived=0"],
+    ['Familles','familles',"SELECT COUNT(*) AS total FROM bk_families WHERE archived=0"],
+    ['Abonnements actifs','population',"SELECT COUNT(*) AS total FROM bk_members WHERE expiry>datetime('now') AND archived=0"],
+    ['Paiements à vérifier','paiements',"SELECT COUNT(*) AS total FROM bk_payments WHERE status='pending'"],
+    ['Activités de cotisation','cotisations',"SELECT COUNT(*) AS total FROM bk_campaigns WHERE open=1"],
+    ['Projets','projets',"SELECT COUNT(*) AS total FROM bk_records WHERE module='projets' AND archived=0"],
+    ['Cotisations encaissées','cotisations',"SELECT COALESCE(SUM(amount),0) AS total FROM bk_payments WHERE kind='contribution' AND status='confirmed'"],
+    ['Abonnements encaissés','paiements',"SELECT COALESCE(SUM(amount),0) AS total FROM bk_payments WHERE kind IN ('monthly','annual') AND status='confirmed'"]
+   ];
+   const figures=await Promise.all(metrics.map(async([title,route,query])=>{
+    try{
+     const r=await one(query);
+     if(!r||r.total===null||r.total===undefined||!Number.isFinite(Number(r.total)))throw new Error('Résultat agrégé absent ou invalide');
+     return {title,route,n:Number(r.total),ok:true};
+    }catch(e){console.error('[BOUAKRO dashboard] '+title+': '+String(e?.message||e));return {title,route,n:null,ok:false}}
+   }));
+   const failed=figures.filter(x=>!x.ok);
+   const unavailable='<span class="metric-unavailable">Indisponible</span>';
+   const notice=failed.length?'<div class="alert" role="status"><strong>Certains indicateurs n’ont pas pu être calculés.</strong><p>'+esc(failed.map(r=>r.title).join(', '))+'</p><p>Les autres registres restent accessibles. Vérifiez les journaux Cloudflare Pages et la structure D1. Aucun chiffre indisponible n’est remplacé par zéro.</p></div>':'';
+   const tiles=figures.slice(0,6).map(r=>'<a class="card dashboard-stat" href="/admin/'+r.route+'"><div class="muted">'+esc(r.title)+'</div><div class="stat">'+(r.ok?esc(r.n.toLocaleString('fr-FR')):unavailable)+'</div><small>Voir le registre →</small></a>').join('');
+   const finances=figures.slice(6).map(r=>card('<h3>'+esc(r.title)+'</h3><div class="price">'+(r.ok?esc(cash(r.n)):unavailable)+'</div>'+link('/admin/'+r.route,'Consulter le registre →'))).join('');
+   return render('Tableau de bord',head('Tableau de bord',btn('/admin/population/nouveau','+ Ajouter un membre'))+notice+'<div class="cards">'+tiles+'</div><div class="grid">'+finances+'</div>'+card('<h2>Accès rapides</h2><div class="actions">'+btn('/admin/familles','Familles')+btn('/admin/population','Population')+btn('/admin/cotisations','Cotisations Wave')+btn('/admin/paiements','Paiements')+'</div>'));
   }
   return render('Mon espace',head('Bienvenue, '+s.name)+card('<h2>Votre abonnement</h2><p>'+ (active(s)?'Actif jusqu’au '+esc(s.expiry):'Aucun abonnement actif')+'</p>'+btn('/population/abonnement','Gérer mon abonnement'))+'<div class="grid">'+[['profil','Ma fiche'],['descendants','Ma famille'],['cotisations','Participer aux activités'],['demandes','Mes demandes']].map(([k,v])=>card('<h3>'+esc(v)+'</h3>'+btn(base+'/'+k,'Consulter'))).join('')+'</div>');
  }
+ // Registre familial étendu. Toutes les requêtes de gestion sont réservées au superadministrateur.
+ if(mod==='familles'&&admin&&id&&id!=='nouveau'&&sub!=='modifier'){
+  const fam=await one('SELECT * FROM bk_families WHERE id=? AND archived=0',id);assert(fam,'Famille introuvable',404);
+  const root=base+'/familles/'+id, section=sub||'accueil', item=parts[4], action=parts[5];
+  const tabs=[['','Vue d’ensemble'],['membres','Membres'],['branches','Branches'],['faits','Faits'],['evenements','Événements'],['chronologie','Chronologie'],['galerie','Galerie'],['documents','Archives'],['arbre','Généalogie'],['rapports','Rapports & livre'],['recherche','Recherche'],['autorisations','Autorisations']];
+  const wrap=(title,content,actions='')=>render(title,head(title,btn(base+'/familles','Toutes les familles')+actions)+'<p class="muted">'+esc(fam.name)+' · Chef : '+esc(fam.head)+'</p><nav class="family-tabs">'+tabs.map(([k,l])=>link(root+(k?'/'+k:''),l,(k||'accueil')===section?'selected':'')).join('')+'</nav>'+content);
+  const members=await all('SELECT id,name,sex,birth,death,status,profession,biography,created FROM bk_members WHERE family_id=? AND archived=0 ORDER BY name',id);
+  const branches=await all('SELECT * FROM bk_family_branches WHERE family_id=? ORDER BY name',id);
+  const validMember=k=>{const v=Number(f.get(k))||null;assert(!v||members.some(m=>m.id===v),'Membre hors de cette famille');return v};
+  const validBranch=k=>{const v=Number(f.get(k))||null;assert(!v||branches.some(m=>m.id===v),'Branche hors de cette famille');return v};
+  const memberOpts=[['','Aucun'],...members.map(m=>[m.id,m.name])], branchOpts=[['','Aucune'],...branches.map(b=>[b.id,b.name])];
+  const memberLink=mid=>{const m=members.find(x=>x.id===mid);return m?link(base+'/population/'+mid,m.name):'—'};
+  const branchName=bid=>branches.find(b=>b.id===bid)?.name||'—';
+  const match=(...v)=>norm(v.join(' ')).includes(norm(q));
+  const dataOf=r=>{try{return JSON.parse(r?.data||'{}')}catch{return {}}};
+  const categories=['Naissance','Mariage','Décès','Baptême','Études','Profession','Migration','Distinction','Santé','Tradition','Patrimoine','Témoignage','Réunion','Cérémonie','Solidarité','Autre'];
+  const entryFields=[['Précision de date','precision'],['Heure','heure'],['Témoins','temoins'],['Source','source'],['Vérification','verification'],['Personnes concernées / participants','participants'],['Organisateurs','organisateurs'],['Programme','programme'],['Compte rendu','compte_rendu'],['Statut','statut'],['Observations','observations']];
+  const entryRows=async()=>all('SELECT * FROM bk_family_entries WHERE family_id=? AND archived=0 ORDER BY date DESC,id DESC',id);
+  const listMembers=(rows)=>table(['Matricule','Nom et prénoms','Sexe','Naissance','Âge','Statut','Profession'],rows.map(m=>[ref(m.id),memberLink(m.id),esc(m.sex),esc(m.birth),esc(m.birth?age(m.birth,m.death):'—'),esc(m.status),esc(m.profession)]));
+  const rowsEntries=rows=>table(['Date','Titre','Catégorie','Membre','Lieu'],rows.map(r=>[esc(r.date||'Inconnue'),link(root+'/'+(r.kind==='evenement'?'evenements':r.kind==='archive'?'documents':'faits')+'/'+r.id,r.title),esc(r.category),memberLink(r.member_id),esc(r.location)]));
+  if(section==='accueil'){
+   assert(!f,'Action invalide');const entries=await entryRows(),today=new Date().toISOString().slice(5,10);
+   const birthdays=members.filter(m=>m.birth&&m.status!=='Décédé').sort((a,b)=>((a.birth.slice(5)>=today?'0':'1')+a.birth.slice(5)).localeCompare((b.birth.slice(5)>=today?'0':'1')+b.birth.slice(5))).slice(0,5);
+   const generations=await all("SELECT DISTINCT json_extract(d.data,'$.generation') AS g FROM bk_member_details d JOIN bk_members m ON m.id=d.member_id WHERE m.family_id=? AND m.archived=0 AND json_valid(d.data) AND coalesce(json_extract(d.data,'$.generation'),'')<>''",id);
+   const tiles=[['Membres',members.length,''],['Hommes',members.filter(m=>/^(m|masculin|homme)$/i.test(m.sex)).length,'hommes'],['Femmes',members.filter(m=>/^(f|féminin|feminin|femme)$/i.test(m.sex)).length,'femmes'],['Vivants',members.filter(m=>m.status==='Vivant').length,'vivants'],['Décédés',members.filter(m=>m.status==='Décédé').length,'decedes'],['Mineurs',members.filter(m=>m.status==='Vivant'&&m.birth&&parseInt(age(m.birth,m.death))<18).length,'mineurs'],['Adultes',members.filter(m=>m.status==='Vivant'&&m.birth&&parseInt(age(m.birth,m.death))>=18).length,'adultes']];
+   const tile=([l,n,k])=>'<a class="card dashboard-stat" href="'+root+'/membres'+(k?'?filtre='+k:'')+'"><div class="muted">'+l+'</div><div class="stat">'+n+'</div><small>Consulter →</small></a>';
+   const legacy=await all("SELECT r.*,m.name FROM bk_records r JOIN bk_members m ON m.id=r.member_id WHERE m.family_id=? AND m.archived=0 AND r.archived=0 AND r.module IN ('faits','evenements') ORDER BY r.date DESC LIMIT 10",id);
+   const photo=await all("SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_members p ON p.id=m.member_id WHERE (fm.family_id=? OR (fm.family_id IS NULL AND p.family_id=? AND p.archived=0)) AND coalesce(fm.archived,0)=0 AND m.mime LIKE 'image/%' ORDER BY m.created DESC LIMIT 6",id,id);
+   return wrap('Tableau de bord familial','<div class="cards">'+tiles.map(tile).join('')+'<a class="card dashboard-stat" href="'+root+'/branches"><div class="muted">Branches</div><div class="stat">'+branches.length+'</div></a><a class="card dashboard-stat" href="'+root+'/arbre"><div class="muted">Générations renseignées</div><div class="stat">'+generations.length+'</div></a></div>'+card('<h2>Présentation</h2>'+detail([['Quartier',fam.neighborhood],['Contact',fam.contact]])+'<p class="pre">'+esc(fam.history||'Histoire à documenter')+'</p>')+'<div class="grid">'+card('<h2>Anniversaires à venir</h2>'+table(['Membre','Jour / mois'],birthdays.map(m=>[memberLink(m.id),esc(m.birth.slice(5))])))+card('<h2>Événements à venir</h2>'+rowsEntries(entries.filter(r=>r.kind==='evenement'&&r.date>=new Date().toISOString().slice(0,10)).reverse().slice(0,5)))+'</div>'+card('<h2>Dernières inscriptions</h2>'+listMembers([...members].sort((a,b)=>b.id-a.id).slice(0,5)))+card('<h2>Dernières archives familiales</h2>'+rowsEntries(entries.slice(0,8))+table(['Date','Registre villageois existant'],legacy.map(r=>[esc(r.date),link(base+'/'+r.module+'/'+r.id,r.title)])))+card('<h2>Dernières photographies</h2><div class="grid gallery">'+photo.map(m=>'<a href="/media/'+esc(m.id)+'"><img src="/media/'+esc(m.id)+'" alt="'+esc(m.title)+'"></a>').join('')+'</div>'),btn(root+'/modifier','Modifier la famille')+print);
+  }
+  if(section==='membres'){
+   assert(!f,'Action invalide');const filter=u.searchParams.get('filtre')||'', branch=Number(u.searchParams.get('branche'))||0;
+   const assignments=await all('SELECT member_id,branch_id FROM bk_member_details WHERE branch_id IN (SELECT id FROM bk_family_branches WHERE family_id=?)',id);
+   const filters={hommes:m=>/^(m|masculin|homme)$/i.test(m.sex),femmes:m=>/^(f|féminin|feminin|femme)$/i.test(m.sex),vivants:m=>m.status==='Vivant',decedes:m=>m.status==='Décédé',mineurs:m=>m.status==='Vivant'&&m.birth&&parseInt(age(m.birth,m.death))<18,adultes:m=>m.status==='Vivant'&&m.birth&&parseInt(age(m.birth,m.death))>=18};
+   const rows=members.filter(m=>match(m.name,m.profession,m.status)&&(!filters[filter]||filters[filter](m))&&(!branch||assignments.some(a=>a.member_id===m.id&&a.branch_id===branch)));
+   return wrap('Membres de la famille',card('<form method="get" class="formgrid">'+field('Recherche','q',q)+select('Filtre','filtre',[['','Tous'],...Object.keys(filters).map(k=>[k,k])],filter)+select('Branche','branche',[['','Toutes'],...branchOpts.slice(1)],branch)+'<button>Filtrer</button></form>'+listMembers(rows)),btn(base+'/population/nouveau?family='+id,'+ Ajouter un membre')+print);
+  }
+  if(section==='branches'){
+   const b=item&&item!=='nouveau'?branches.find(x=>String(x.id)===item):{};assert(b,'Branche introuvable',404);
+   if(f){const name=pick(f,'name');assert(name,'Nom obligatoire');const vals=[name,pick(f,'reference'),validMember('ancestor_id'),validMember('responsible_id'),pick(f,'history',100000)];
+    if(item&&item!=='nouveau')await run('UPDATE bk_family_branches SET name=?,reference=?,ancestor_id=?,responsible_id=?,history=? WHERE id=? AND family_id=?',...vals,item,id);
+    else await run('INSERT INTO bk_family_branches(name,reference,ancestor_id,responsible_id,history,family_id) VALUES(?,?,?,?,?,?)',...vals,id);
+    await audit(s,'Branche familiale',id);return go(root+'/branches')}
+   if(item)return wrap('Branche familiale',card(form(s,path,'<div class="formgrid">'+field('Nom','name',b.name,'text',true)+field('Référence','reference',b.reference)+select('Ancêtre','ancestor_id',memberOpts,b.ancestor_id)+select('Responsable','responsible_id',memberOpts,b.responsible_id)+field('Histoire et description','history',b.history,'textarea')+'</div>'))+(b.id?card(btn(root+'/membres?branche='+b.id,'Membres de cette branche')+(b.ancestor_id?btn(base+'/genealogie/'+b.ancestor_id,'Arbre de la branche'):'')):''));
+   return wrap('Branches familiales',card(table(['Branche','Référence','Ancêtre','Responsable'],branches.map(b=>[link(root+'/branches/'+b.id,b.name),esc(b.reference),memberLink(b.ancestor_id),memberLink(b.responsible_id)]))),btn(root+'/branches/nouveau','+ Nouvelle branche')+print);
+  }
+  if(['faits','evenements','documents','chronologie'].includes(section)){
+   const kind=section==='faits'?'fait':section==='evenements'?'evenement':section==='documents'?'archive':null;
+   const entries=await entryRows();const r=item&&item!=='nouveau'?entries.find(x=>String(x.id)===item&&(kind===x.kind||kind==='fait'&&x.kind==='temoignage')):{};assert(r,'Archive introuvable',404);
+   if(f){assert(kind,'Action invalide');if(action==='archiver'){await run('UPDATE bk_family_entries SET archived=1 WHERE family_id=? AND id=?',id,item);await audit(s,'Archive familiale classée',item);return go(root+'/'+section)}
+    const title=pick(f,'title');assert(title,'Titre obligatoire');const k=kind==='fait'&&pick(f,'kind')==='temoignage'?'temoignage':kind;
+    const data=Object.fromEntries(entryFields.map(([l,k])=>[k,pick(f,k,100000)]));
+    const vals=[k,title,pick(f,'date'),pick(f,'category'),pick(f,'location'),pick(f,'description',100000),validMember('member_id'),validBranch('branch_id'),JSON.stringify(data),chk(f,'shared')&&Number(f.get('member_id'))?1:0];
+    if(item&&item!=='nouveau')await run('UPDATE bk_family_entries SET kind=?,title=?,date=?,category=?,location=?,description=?,member_id=?,branch_id=?,data=?,shared=? WHERE family_id=? AND id=?',...vals,id,item);
+    else await run('INSERT INTO bk_family_entries(kind,title,date,category,location,description,member_id,branch_id,data,shared,family_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)',...vals,id);
+    await audit(s,'Enregistrement archive familiale',id);return go(root+'/'+section)}
+   if(item){const d=dataOf(r);const inputs='<div class="formgrid">'+field('Titre','title',r.title,'text',true)+(kind==='fait'?select('Type','kind',[['fait','Fait'],['temoignage','Témoignage']],r.kind):'')+field('Date (si connue)','date',r.date,'date')+select('Catégorie','category',categories.map(c=>[c,c]),r.category)+field('Lieu','location',r.location)+select('Membre','member_id',memberOpts,r.member_id)+select('Branche','branch_id',branchOpts,r.branch_id)+field('Description','description',r.description,'textarea')+entryFields.map(([l,k])=>field(l,k,d[k],['programme','compte_rendu','observations'].includes(k)?'textarea':'text')).join('')+checked('Partager le titre, la date et la description dans la fiche autorisée du membre rattaché','shared',r.shared)+'</div>';
+    return wrap(r.title||'Nouvelle archive familiale',card('<p class="muted">Privé par défaut. Ne partager que les informations pour lesquelles le consentement a été vérifié. Les sources et observations restent administratives.</p>'+form(s,path,inputs))+(r.id?card(btn(root+'/galerie?entree='+r.id,'Joindre / consulter les fichiers')+form(s,path+'/archiver','','Archiver','data-confirm="Archiver cet élément ?"')):''),print)}
+   const cat=u.searchParams.get('categorie')||'',mid=Number(u.searchParams.get('membre'))||0,bid=Number(u.searchParams.get('branche'))||0,from=u.searchParams.get('du')||'',to=u.searchParams.get('au')||'';
+   const rows=entries.filter(r=>(!kind||r.kind===kind||kind==='fait'&&r.kind==='temoignage')&&match(r.title,r.description,r.category,r.location,r.data)&&(!cat||r.category===cat)&&(!mid||r.member_id===mid)&&(!bid||r.branch_id===bid)&&(!from||r.date>=from)&&(!to||r.date<=to));
+   const legacy=await all("SELECT r.* FROM bk_records r JOIN bk_members m ON m.id=r.member_id WHERE m.family_id=? AND m.archived=0 AND r.archived=0 AND r.module IN ('faits','evenements','documents') ORDER BY r.date DESC",id);
+   const oldRows=legacy.filter(r=>(section==='chronologie'||r.module===section)&&match(r.title,r.description,r.category)&&(!mid||r.member_id===mid)&&(!bid)&&(!cat||r.category===cat)&&(!from||r.date>=from)&&(!to||r.date<=to));
+   let calendar='';
+   if(section==='evenements'){
+    const monthValue=u.searchParams.get('mois')||new Date().toISOString().slice(0,7), month=/^\d{4}-(0[1-9]|1[0-2])$/.test(monthValue)?monthValue:new Date().toISOString().slice(0,7),y=Number(month.slice(0,4)),mo=Number(month.slice(5))-1;
+    const first=new Date(Date.UTC(y,mo,1)),days=new Date(Date.UTC(y,mo+1,0)).getUTCDate(),offset=(first.getUTCDay()+6)%7;
+    calendar=card('<h2>Calendrier du mois</h2><form method="get">'+field('Mois','mois',month,'month')+'<button>Afficher</button></form><div class="family-calendar">'+['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(d=>'<strong>'+d+'</strong>').join('')+Array.from({length:offset},()=>'<div aria-hidden="true"></div>').join('')+Array.from({length:days},(_,i)=>{const d=month+'-'+String(i+1).padStart(2,'0');return '<div><strong>'+(i+1)+'</strong>'+entries.filter(r=>r.kind==='evenement'&&r.date===d).map(r=>link(root+'/evenements/'+r.id,r.title)).join('')+'</div>'}).join('')+'</div>');
+   }
+   const life=section==='chronologie'&&!bid?members.filter(m=>(!mid||m.id===mid)&&match(m.name)).flatMap(m=>[['Naissance',m.birth],['Décès',m.death]].filter(([c,d])=>d&&(!cat||cat===c)&&(!from||d>=from)&&(!to||d<=to)).map(([c,d])=>({c,d,m}))).sort((a,b)=>b.d.localeCompare(a.d)):[];
+   return wrap(tabs.find(t=>t[0]===section)[1],calendar+card('<form method="get" class="formgrid">'+field('Rechercher','q',q)+select('Catégorie','categorie',[['','Toutes'],...categories.map(c=>[c,c])],cat)+select('Membre','membre',memberOpts,mid)+select('Branche','branche',branchOpts,bid)+field('Du','du',from,'date')+field('Au','au',to,'date')+'<button>Filtrer</button></form>'+rowsEntries(rows))+(section==='chronologie'?card('<h2>Dates de vie issues du registre</h2>'+table(['Date','Événement','Membre'],life.map(r=>[esc(r.d),esc(r.c),memberLink(r.m.id)]))):'')+card('<h2>Registre villageois déjà existant</h2>'+table(['Date','Intitulé','Membre'],oldRows.map(r=>[esc(r.date),link(base+'/'+r.module+'/'+r.id,r.title),memberLink(r.member_id)]))), (kind?btn(root+'/'+section+'/nouveau','+ Ajouter'):'')+print);
+  }
+  if(section==='galerie'){
+   const entries=await entryRows(), eid=Number(u.searchParams.get('entree'))||0;
+   const media=await all("SELECT m.*,fm.album,fm.date,fm.location,fm.description,fm.persons,fm.entry_id,fm.branch_id,fm.archived AS hidden FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_members p ON p.id=m.member_id WHERE (fm.family_id=? OR (fm.family_id IS NULL AND p.family_id=? AND p.archived=0)) AND coalesce(fm.archived,0)=0 ORDER BY m.created DESC",id,id);
+   if(f){
+    assert(env.city_r2,'R2 non configuré',503);
+    const mid=validMember('member_id'),bid=validBranch('branch_id'),entry=Number(f.get('entry_id'))||null;assert(!entry||entries.some(r=>r.id===entry),'Archive hors de la famille');
+    const metadata=[id,entry,bid,pick(f,'album'),pick(f,'date'),pick(f,'location'),pick(f,'description',100000),pick(f,'persons')];
+    if(item){const m=media.find(r=>r.id===item);assert(m,'Fichier introuvable',404);
+     if(action==='archiver'){await db.batch([sql('UPDATE bk_media SET shared=0 WHERE id=?',item),sql('INSERT INTO bk_family_media(media_id,family_id,archived) VALUES(?,?,1) ON CONFLICT(media_id) DO UPDATE SET archived=1',item,id)]);await audit(s,'Média familial archivé',item);return go(root+'/galerie')}
+     await db.batch([sql('UPDATE bk_media SET title=?,member_id=?,shared=0 WHERE id=?',pick(f,'title')||m.title,mid,item),sql('INSERT INTO bk_family_media(media_id,family_id,entry_id,branch_id,album,date,location,description,persons) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(media_id) DO UPDATE SET entry_id=excluded.entry_id,branch_id=excluded.branch_id,album=excluded.album,date=excluded.date,location=excluded.location,description=excluded.description,persons=excluded.persons',item,...metadata)]);await audit(s,'Média familial modifié',item);return go(root+'/galerie');
+    }
+    const files=f.getAll('files').filter(x=>typeof x!=='string'&&x.size);assert(files.length&&files.length<=10&&files.reduce((n,x)=>n+x.size,0)<=10*1024*1024,'Import limité à 10 fichiers et 10 Mo au total');
+    const buffers=[];for(const file of files){const bytes=new Uint8Array(await file.arrayBuffer()),t=file.type,decode=(a,b)=>new TextDecoder().decode(bytes.slice(a,b));const valid=t==='image/jpeg'?bytes[0]===255&&bytes[1]===216:t==='image/png'?bytes.slice(0,4).join(',')==='137,80,78,71':t==='image/webp'?decode(0,4)==='RIFF'&&decode(8,12)==='WEBP':t==='application/pdf'?decode(0,5)==='%PDF-':t==='application/vnd.openxmlformats-officedocument.wordprocessingml.document'?bytes[0]===80&&bytes[1]===75&&bytes[2]===3&&bytes[3]===4:false;assert(valid,'Format invalide : JPEG, PNG, WebP, PDF ou DOCX');buffers.push([file,bytes])}
+    for(const [file,bytes] of buffers){const key=random();await env.city_r2.put(key,bytes,{httpMetadata:{contentType:file.type}});try{await db.batch([sql('INSERT INTO bk_media(id,member_id,title,filename,mime,bytes,shared) VALUES(?,?,?,?,?,?,0)',key,mid,pick(f,'title')||file.name,file.name,file.type,file.size),sql('INSERT INTO bk_family_media(media_id,family_id,entry_id,branch_id,album,date,location,description,persons) VALUES(?,?,?,?,?,?,?,?,?)',key,...metadata)])}catch(e){await env.city_r2.delete(key);throw e}await audit(s,'Import familial',key)}
+    return go(root+'/galerie');
+   }
+   const m=item?media.find(r=>r.id===item):{};assert(m,'Fichier introuvable',404);
+   const inputs='<div class="formgrid">'+field('Titre','title',m.title)+field('Album','album',m.album)+field('Date','date',m.date,'date')+field('Lieu','location',m.location)+select('Membre','member_id',memberOpts,m.member_id)+select('Branche','branch_id',branchOpts,m.branch_id)+select('Fait / événement / archive','entry_id',[['','Aucun'],...entries.map(r=>[r.id,r.title])],m.entry_id||eid)+field('Personnes présentes','persons',m.persons)+field('Description','description',m.description,'textarea')+'</div>';
+   if(item)return wrap('Modifier le média',card((m.mime.startsWith('image/')?'<img class="family-preview" src="/media/'+esc(m.id)+'" alt="'+esc(m.title)+'">':btn('/media/'+m.id,'Télécharger'))+form(s,path,inputs)+form(s,path+'/archiver','','Archiver','data-confirm="Archiver ce média ?"')),print);
+   const rows=media.filter(m=>match(m.title,m.album,m.description,m.persons)&&(!eid||m.entry_id===eid));
+   return wrap('Photographies et documents',card(form(s,path,inputs+'<label>Fichiers (10 Mo au total)<input type="file" name="files" multiple required accept="image/jpeg,image/png,image/webp,application/pdf,.docx"></label>','Importer','enctype="multipart/form-data"'))+card(search(q)+'<div class="grid gallery">'+rows.map(m=>'<article>'+(m.mime.startsWith('image/')?'<a href="/media/'+esc(m.id)+'"><img src="/media/'+esc(m.id)+'" alt="'+esc(m.title)+'"></a>':btn('/media/'+m.id,'Ouvrir / télécharger'))+'<h3>'+link(root+'/galerie/'+m.id,m.title)+'</h3><p>'+esc(m.album||'Sans album')+' · '+esc(m.date)+'</p>'+memberLink(m.member_id)+'</article>').join('')+'</div>'),print);
+  }
+  if(section==='arbre'){
+   assert(!f,'Action invalide');const selected=Number(u.searchParams.get('membre'))||members[0]?.id;
+   const current=members.find(m=>m.id===selected);assert(!selected||current,'Membre hors de la famille');
+   const rs=await all("SELECT r.* FROM bk_relations r JOIN bk_members a ON a.id=r.parent JOIN bk_members b ON b.id=r.child WHERE a.family_id=? AND b.family_id=? AND a.archived=0 AND b.archived=0",id,id);
+   let nodes=0;function tree(mid,up,depth,seen){if(depth>12||nodes++>500||seen.has(mid))return '';const m=members.find(m=>m.id===mid);if(!m)return '';const next=new Set(seen).add(mid);const other=rs.filter(r=>r.kind==='parent'&&(up?r.child===mid:r.parent===mid)).map(r=>up?r.parent:r.child);const spouse=rs.filter(r=>r.kind==='conjoint'&&(r.parent===mid||r.child===mid)).map(r=>memberLink(r.parent===mid?r.child:r.parent));
+    return '<li><details open><summary>'+memberLink(mid)+'</summary>'+(spouse.length?'<p>Conjoints : '+spouse.join(' · ')+'</p>':'')+(other.length?'<ul>'+other.map(x=>tree(x,up,depth+1,next)).join('')+'</ul>':'')+'</details></li>'}
+   return wrap('Arbre généalogique familial',card('<form method="get">'+select('Personne de référence','membre',memberOpts,selected)+'<button>Afficher</button></form>')+(current?card('<div class="actions"><button type="button" class="secondary" data-tree-zoom="-0.1">− Zoom</button><button type="button" class="secondary" data-tree-zoom="0.1">+ Zoom</button><button type="button" class="secondary" data-tree-expand>Tout déplier</button></div><h2>Ascendance de '+esc(current.name)+'</h2><div class="family-tree" data-tree><ul>'+tree(selected,true,0,new Set())+'</ul></div><h2>Descendance de '+esc(current.name)+'</h2><div class="family-tree" data-tree><ul>'+tree(selected,false,0,new Set())+'</ul></div><p class="muted">Cliquez sur les flèches pour déplier ou replier les branches. Limite : 12 générations et 500 nœuds par vue. Les liens hors de la famille apparaissent sur les fiches individuelles.</p>'):'<p>Aucun membre inscrit.</p>'),print);
+  }
+  if(section==='recherche'){
+   assert(!f,'Action invalide');const entries=await entryRows();
+   const files=await all("SELECT m.id,m.title,fm.album,fm.description,fm.persons FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_members p ON p.id=m.member_id WHERE (fm.family_id=? OR (fm.family_id IS NULL AND p.family_id=? AND p.archived=0)) AND coalesce(fm.archived,0)=0",id,id);
+   const details=await all('SELECT d.member_id,d.data FROM bk_member_details d JOIN bk_members p ON p.id=d.member_id WHERE p.family_id=? AND p.archived=0',id);
+   return wrap('Recherche dans la famille',card(search(q))+ (q?card('<h2>Membres</h2>'+listMembers(members.filter(m=>match(m.name,m.profession,m.biography,details.find(d=>d.member_id===m.id)?.data))))+card('<h2>Branches</h2>'+table(['Nom','Référence'],branches.filter(b=>match(b.name,b.reference,b.history)).map(b=>[link(root+'/branches/'+b.id,b.name),esc(b.reference)])))+card('<h2>Faits, événements et archives</h2>'+rowsEntries(entries.filter(r=>match(r.title,r.description,r.data,r.location,r.category))))+card('<h2>Médias</h2>'+table(['Titre','Album'],files.filter(m=>match(m.title,m.album,m.description,m.persons)).map(m=>[link(root+'/galerie/'+m.id,m.title),esc(m.album)]))):card('Saisissez un nom, un événement, un lieu ou un mot-clé.')));
+  }
+  if(section==='rapports'){
+   assert(!f,'Action invalide');
+   if(item==='csv'){
+    const cell=v=>{let x=String(v??'');if(/^[\s]*[=+\-@\t\r]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"'};
+    const csv=[['Matricule','Nom','Sexe','Naissance','Statut','Profession'],...members.map(m=>[ref(m.id),m.name,m.sex,m.birth,m.status,m.profession])].map(r=>r.map(cell).join(';')).join('\r\n');
+    await audit(s,'Export liste familiale',id);return new Response('\uFEFF'+csv,{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="famille-'+id+'.csv"'}});
+   }
+   const entries=await entryRows(), bios=await all('SELECT d.* FROM bk_member_details d JOIN bk_members m ON m.id=d.member_id WHERE m.family_id=? AND m.archived=0',id);
+   const bookPhotos=await all("SELECT m.id,m.title FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_members p ON p.id=m.member_id WHERE (fm.family_id=? OR (fm.family_id IS NULL AND p.family_id=? AND p.archived=0)) AND coalesce(fm.archived,0)=0 AND m.mime LIKE 'image/%' ORDER BY m.created DESC",id,id);
+   return wrap(item==='livre'?'Livre de famille':'Rapports de famille',card('<div class="actions">'+btn(root+'/rapports/csv','Exporter la liste (CSV / Excel)')+btn(root+'/rapports/livre','Livre de famille')+print+'</div><p class="muted">Choisissez le format A4 ou A5, l’orientation et le PDF dans la boîte d’impression du navigateur.</p>')+(item==='livre'?card('<div class="book-cover"><span class="mark">B</span><p class="eyebrow">Mémoire et transmission</p><h1>'+esc(fam.name)+'</h1><p>BOUAKRO DIGITAL · Livre familial</p><p>'+esc(new Date().toLocaleDateString('fr-FR'))+'</p></div>')+card('<h2>Sommaire</h2><p>1. Histoire · 2. Branches · 3. Biographies · 4. Chronologie · 5. Photographies</p><h2>Préface</h2><p>Ce livre conserve la mémoire de la famille pour les générations présentes et futures.</p><h2>Histoire de la famille</h2><p class="pre">'+esc(fam.history)+'</p><h2>Branches</h2>'+branches.map(b=>'<h3>'+esc(b.name)+'</h3><p class="pre">'+esc(b.history)+'</p>').join(''))+members.map(m=>card('<h2>'+memberLink(m.id)+'</h2>'+detail([['Naissance',m.birth],['Statut',m.status],['Profession',m.profession]])+'<p class="pre">'+esc(m.biography)+'</p>'+detail(extendedFields.filter(([l,k])=>!['adresse','acte','cni'].includes(k)).map(([l,k])=>[l,dataOf(bios.find(b=>b.member_id===m.id))[k]]))+btn(root+'/arbre?membre='+m.id,'Arbre généalogique'))).join('')+card('<h2>Chronologie & témoignages</h2>'+rowsEntries(entries))+card('<h2>Album de famille</h2><div class="grid gallery">'+bookPhotos.map(p=>'<figure><img src="/media/'+esc(p.id)+'" alt="'+esc(p.title)+'"><figcaption>'+esc(p.title)+'</figcaption></figure>').join('')+'</div>'):'')+card('<h2>Registre des membres</h2>'+listMembers(members)),print);
+  }
+  if(section==='autorisations'){
+   if(f){
+    if(item&&action==='traiter'){const status=pick(f,'status');assert(['approved','refused'].includes(status),'Statut invalide');const submission=await one("SELECT * FROM bk_family_submissions WHERE id=? AND family_id=? AND status='pending'",item,id);assert(submission,'Proposition introuvable',404);if(status==='approved'){await db.batch([sql("INSERT INTO bk_family_entries(family_id,member_id,kind,title,description) SELECT family_id,author_id,'fait',title,description FROM bk_family_submissions WHERE id=? AND family_id=? AND status='pending'",item,id),sql("UPDATE bk_family_submissions SET status=? WHERE id=? AND family_id=? AND status='pending'",status,item,id)])}else await run("UPDATE bk_family_submissions SET status=? WHERE id=? AND family_id=? AND status='pending'",status,item,id);await audit(s,'Proposition familiale traitée',item);return go(root+'/autorisations')}
+    const mid=validMember('member_id'),role=pick(f,'role');assert(mid&&['administrateur','contributeur','lecteur','retirer'].includes(role),'Autorisation invalide');
+    if(role==='retirer')await run('DELETE FROM bk_family_access WHERE member_id=? AND family_id=?',mid,id);
+    else await run('INSERT INTO bk_family_access(member_id,family_id,role) VALUES(?,?,?) ON CONFLICT(member_id) DO UPDATE SET family_id=excluded.family_id,role=excluded.role',mid,id,role);
+    await audit(s,'Autorisation familiale',mid);return go(root+'/autorisations');
+   }
+   const grants=await all('SELECT * FROM bk_family_access WHERE family_id=?',id),subs=await all('SELECT * FROM bk_family_submissions WHERE family_id=? ORDER BY id DESC',id);
+   return wrap('Autorisations et propositions',card('<p>Les administrateurs familiaux et contributeurs peuvent soumettre des propositions via leur compte actif. Le Super Administrateur valide les modifications. Les lecteurs restent soumis aux droits individuels ; aucune autorisation ne donne accès aux fiches privées d’un tiers.</p>'+form(s,path,select('Membre','member_id',memberOpts)+select('Rôle','role',[['administrateur','Administrateur familial'],['contributeur','Contributeur'],['lecteur','Lecteur'],['retirer','Retirer l’autorisation']]))+table(['Membre','Rôle'],grants.map(g=>[memberLink(g.member_id),esc(g.role)])))+card('<h2>Propositions à contrôler</h2>'+table(['Auteur','Titre','Description','Statut / décision'],subs.map(r=>[memberLink(r.author_id),esc(r.title),esc(r.description),esc(r.status)+(r.status==='pending'?form(s,path+'/'+r.id+'/traiter',select('Décision','status',[['approved','Approuver'],['refused','Refuser']]),'Valider la décision'):'')]))));
+  }
+  throw new Err('Rubrique familiale introuvable',404);
+ }
+ if(!admin&&mod==='propositions'){
+  assert(active(s),'Abonnement requis',403);
+  const grant=await one('SELECT a.* FROM bk_family_access a JOIN bk_members m ON m.id=a.member_id AND m.family_id=a.family_id JOIN bk_families g ON g.id=a.family_id WHERE a.member_id=? AND m.archived=0 AND g.archived=0',s.member_id);
+  assert(grant&&['administrateur','contributeur'].includes(grant.role),'Autorisation familiale requise',403);
+  if(f){const title=pick(f,'title'),description=pick(f,'description',100000);assert(title&&description,'Titre et description obligatoires');await run('INSERT INTO bk_family_submissions(family_id,author_id,title,description) VALUES(?,?,?,?)',grant.family_id,s.member_id,title,description);await audit(s,'Proposition familiale',s.member_id);return go(path)}
+  const rows=await all('SELECT * FROM bk_family_submissions WHERE author_id=? AND family_id=? ORDER BY id DESC',s.member_id,grant.family_id);
+  return render('Propositions familiales',head('Mes propositions familiales')+card(form(s,path,field('Titre','title','','text',true)+field('Proposition de fait, événement ou correction','description','','textarea',true),'Soumettre pour validation'))+card(table(['Date','Titre','Statut'],rows.map(r=>[esc(r.created),esc(r.title),esc(r.status)]))));
+ }
+
  if(mod==='familles'&&admin){
   if(f){
    const n=pick(f,'name'),h=pick(f,'head');assert(n&&h,'Nom et chef obligatoires');
@@ -230,13 +392,21 @@ export default {async fetch(req,env){
      await audit(s,'Création membre',r.meta.last_row_id);
      return render('Code confidentiel',head('Membre créé')+card('<div class="alert">Remettez ce code uniquement au membre. Il ne sera plus affiché.</div><h2>'+esc(code)+'</h2>'+btn(base+'/population/'+r.meta.last_row_id,'Ouvrir la fiche')));
     }
-    await run('UPDATE bk_members SET '+cols.map(k=>k+'=?').join(',')+' WHERE id=?',...vals,id);await audit(s,'Modification membre',id);return go(base+'/population/'+id);
+    await run('UPDATE bk_members SET '+cols.map(k=>k+'=?').join(',')+' WHERE id=?',...vals,id);if(Number(f.get('family_id'))!==m.family_id){await run('UPDATE bk_member_details SET branch_id=NULL WHERE member_id=?',id);await run('DELETE FROM bk_family_access WHERE member_id=?',id)}await audit(s,'Modification membre',id);return go(base+'/population/'+id);
    }
-   return render('Enregistrement',head(id==='nouveau'?'Nouveau membre':'Modifier '+m.name)+card(form(s,path,'<div class="formgrid">'+select('Famille','family_id',families.map(r=>[r.id,r.name+' — '+r.head]),m.family_id)+memberFields.map(([l,k,t])=>field(l,k,m[k],t||'text',k==='name')).join('')+select('Statut','status',[['Vivant','Vivant'],['Décédé','Décédé'],['Inconnu','Inconnu']],m.status||'Vivant')+checked('Autoriser la consultation familiale (consentement vérifié / représentant autorisé)','consent',m.consent)+'</div>')));
+   return render('Enregistrement',head(id==='nouveau'?'Nouveau membre':'Modifier '+m.name)+card(form(s,path,'<div class="formgrid">'+select('Famille','family_id',families.map(r=>[r.id,r.name+' — '+r.head]),(m.family_id||u.searchParams.get('family')))+memberFields.map(([l,k,t])=>field(l,k,m[k],t||'text',k==='name')).join('')+select('Statut','status',[['Vivant','Vivant'],['Décédé','Décédé'],['Inconnu','Inconnu']],m.status||'Vivant')+checked('Autoriser la consultation familiale (consentement vérifié / représentant autorisé)','consent',m.consent)+'</div>')));
   }
   assert(await allowed(id),'Fiche non autorisée ou abonnement expiré',403);
   const m=await getMember(id);
   const memberPath=base+(admin?'/population/':'/membres/')+id;
+  if(sub==='details'){
+   assert(admin,'Accès interdit',403);
+   const row=await one('SELECT * FROM bk_member_details WHERE member_id=?',id), branches=await all('SELECT id,name FROM bk_family_branches WHERE family_id=? ORDER BY name',m.family_id);
+   let d={};try{d=JSON.parse(row?.data||'{}')}catch{}
+   if(f){const branch=Number(f.get('branch_id'))||null;assert(!branch||branches.some(b=>b.id===branch),'Branche invalide');const next=Object.fromEntries(extendedFields.map(([l,k])=>[k,pick(f,k,100000)]));
+    await run('INSERT INTO bk_member_details(member_id,branch_id,data) VALUES(?,?,?) ON CONFLICT(member_id) DO UPDATE SET branch_id=excluded.branch_id,data=excluded.data',id,branch,JSON.stringify(next));await audit(s,'Biographie enrichie',id);return go(memberPath)}
+   return render('Biographie et informations complémentaires',head('Biographie de '+m.name,btn(memberPath,'Retour à la fiche'))+card(form(s,path,'<div class="formgrid">'+select('Branche familiale','branch_id',[['','Non attribuée'],...branches.map(b=>[b.id,b.name])],row?.branch_id)+extendedFields.map(([l,k],i)=>field(l,k,d[k],i>=6?'textarea':'text')).join('')+'</div>')));
+  }
   if(f){
    assert(admin,'Lecture seule',403);
    if(sub==='code'){
@@ -262,12 +432,16 @@ export default {async fetch(req,env){
   const relations=await all("SELECT r.*,m.id other,m.name FROM bk_relations r JOIN bk_members m ON m.id=CASE WHEN r.parent=? THEN r.child ELSE r.parent END WHERE (r.parent=? OR r.child=?) AND m.archived=0",id,id,id);
   const rel=[];for(const r of relations)if(await allowed(r.other))rel.push(r);
   const facts=await all("SELECT * FROM bk_records WHERE member_id=? AND archived=0 AND (module='faits' OR module='evenements') ORDER BY date",id);
-  const media=await all('SELECT * FROM bk_media WHERE member_id=? ORDER BY created DESC',id);
+  const media=await all('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id WHERE m.member_id=? AND coalesce(fm.archived,0)=0 ORDER BY m.created DESC',id);
   const visible=admin?media:media.filter(x=>x.shared&&x.mime.startsWith('image/'));
   await audit(s,'Consultation fiche',id);
   const photo=visible.find(x=>x.mime.startsWith('image/'));
   const personFields=admin||m.id===s.member_id?memberFields:memberFields.filter(x=>!['phone','email','residence','household','death','burial'].includes(x[1]));
-  let body=head('Fiche individuelle',admin?btn(memberPath+'/modifier','Modifier')+btn('/admin/genealogie/'+id,'Arbre des descendants')+print:'')+card('<div class="profile">'+(photo?'<img class="avatar" src="/media/'+photo.id+'" alt="Portrait">':'<div class="avatar">'+esc(m.name[0])+'</div>')+'<div><h2>'+esc(m.name)+'</h2><p class="muted">'+ref(m.id)+' · '+esc(m.family)+'</p><span class="tag">'+esc(m.status)+'</span></div></div>'+detail([...personFields.filter(x=>x[1]!=='biography').map(([l,k])=>[l,m[k]]),['Âge',m.birth?age(m.birth,m.death):'Non renseigné']])+ '<h3>Biographie</h3><p class="pre">'+esc(m.biography||'Non renseignée')+'</p>');
+  let body=head('Fiche individuelle',admin?btn(memberPath+'/modifier','Modifier')+btn('/admin/genealogie/'+id,'Arbre des descendants')+print:'')+card('<div class="profile">'+(photo?'<img class="avatar" src="/media/'+photo.id+'" alt="Portrait">':'<div class="avatar">'+esc(m.name[0])+'</div>')+'<div><h2>'+esc(m.name)+'</h2><p class="muted">'+ref(m.id)+' · '+esc(m.family)+'</p><span class="tag">'+esc(m.status)+'</span></div></div>'+detail([...personFields.filter(x=>x[1]!=='biography').map(([l,k])=>[l,m[k]]),['Âge',m.birth?age(m.birth,m.death):'Non renseigné'],['Enfants enregistrés',String(rel.filter(r=>r.kind==='parent'&&r.parent===m.id).length)]])+ '<h3>Biographie</h3><p class="pre">'+esc(m.biography||'Non renseignée')+'</p>');
+  const extended=await one('SELECT d.*,b.name branch FROM bk_member_details d LEFT JOIN bk_family_branches b ON b.id=d.branch_id AND b.family_id=? WHERE d.member_id=?',m.family_id,id);
+  let extendedData={};try{extendedData=JSON.parse(extended?.data||'{}')}catch{}
+  if(admin||m.id===s.member_id){body+=card('<h2>Biographie enrichie et informations complémentaires</h2>'+ (admin?btn(memberPath+'/details','Compléter la fiche')+btn('/admin/familles/'+m.family_id,'Tableau de bord familial'):'')+detail([['Branche',extended?.branch],...extendedFields.map(([l,k])=>[l,extendedData[k]])]));}
+  {const familyFacts=await all("SELECT * FROM bk_family_entries WHERE member_id=? AND family_id=? AND archived=0"+(admin?'':' AND shared=1')+" ORDER BY date DESC",id,m.family_id);body+=card('<h2>Archives et faits familiaux rattachés</h2>'+table(['Date','Titre','Catégorie','Description'],familyFacts.map(r=>[esc(r.date),admin?link('/admin/familles/'+m.family_id+'/'+(r.kind==='evenement'?'evenements':r.kind==='archive'?'documents':'faits')+'/'+r.id,r.title):esc(r.title),esc(r.category),esc(r.description)])));}
   body+=card('<h2>Relations familiales</h2>'+table(['Lien','Membre',...(admin?['Action']:[])],rel.map(r=>[r.kind==='conjoint'?'Conjoint':Number(id)===r.parent?'Enfant':'Parent',link(base+(admin?'/population/':'/membres/')+r.other,r.name),...(admin?[form(s,memberPath+'/relation-supprimer','<input type="hidden" name="parent" value="'+r.parent+'"><input type="hidden" name="child" value="'+r.child+'"><input type="hidden" name="kind" value="'+r.kind+'">','Retirer')]:[])]))+(admin?form(s,memberPath+'/relation',select('Type','kind',[['parent','Parent'],['enfant','Enfant'],['conjoint','Conjoint']])+select('Personne','other',(await all('SELECT id,name FROM bk_members WHERE id<>? AND archived=0 ORDER BY name',id)).map(r=>[r.id,r.name])),'Ajouter le lien'):''));
   body+=card('<h2>Chronologie</h2>'+ (admin?btn(base+'/faits/nouveau?member='+id,'+ Ajouter un fait'):'')+table(['Date','Fait','Description'],facts.filter(r=>admin||r.public).map(r=>[esc(r.date),admin?link(base+'/'+r.module+'/'+r.id,r.title):esc(r.title),esc(r.description)])));
   body+=card('<h2>Photographies et documents</h2><div class="grid gallery">'+visible.map(x=>'<div>'+ (x.mime.startsWith('image/')?'<img src="/media/'+x.id+'" alt="'+esc(x.title)+'">':link('/media/'+x.id,'Ouvrir le document'))+'<p>'+esc(x.title)+'</p></div>').join('')+'</div>'+(admin?form(s,memberPath+'/upload',field('Titre / type de document','title')+'<label>Fichier PDF ou image (10 Mo maximum)<input type="file" name="file" accept="image/jpeg,image/png,image/webp,application/pdf" required></label>'+checked('Autoriser la consultation familiale (images uniquement)','shared',0),'Importer','enctype="multipart/form-data"'):''));

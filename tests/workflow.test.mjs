@@ -4,7 +4,8 @@ import {DatabaseSync} from 'node:sqlite';
 import fs from 'node:fs';
 import worker from '../public/_worker.js';
 const db=new DatabaseSync(':memory:');db.exec(fs.readFileSync(new URL('../schema.sql',import.meta.url),'utf8'));
-const D1={prepare(q){return {bind(...v){const st=db.prepare(q);return {first:async()=>st.get(...v),all:async()=>({results:st.all(...v)}),run:async()=>{const r=st.run(...v);return {meta:{changes:Number(r.changes),last_row_id:Number(r.lastInsertRowid)}}}}}}},async batch(st){return Promise.all(st.map(s=>s.run()))}};
+let failDashboardQuery=false;
+const D1={prepare(q){const make=v=>({first:async()=>{if(failDashboardQuery&&q.includes('FROM bk_campaigns WHERE open=1'))throw new Error('D1 simulée: indicateur indisponible');return db.prepare(q).get(...v)},all:async()=>({results:db.prepare(q).all(...v)}),run:async()=>{const r=db.prepare(q).run(...v);return {meta:{changes:Number(r.changes),last_row_id:Number(r.lastInsertRowid)}}}});return {...make([]),bind(...v){if(!v.length)throw new Error('Adaptateur strict: bind vide');return make(v)}}},async batch(st){return Promise.all(st.map(s=>s.run()))}};
 const kv=new Map(),r2=new Map();
 const env={city_d1:D1,city_kv:{get:async(k)=>kv.get(k),put:async(k,v)=>kv.set(k,v)},city_r2:{get:async k=>r2.has(k)?{body:r2.get(k)}:null,put:async(k,v)=>r2.set(k,v),delete:async k=>r2.delete(k)},ADMIN_EMAIL:'test@example.org',ADMIN_PASSWORD:'password-test-long-123456',CODE_PEPPER:'0123456789012345678901234567890123456789'};
 const origin='https://bouakro.example';
@@ -20,10 +21,14 @@ test('Parcours de bout en bout : comptes, membres, relations, abonnements et cot
  assert.equal((await req('/login','',{...adminCredentials,login_csrf:''},null)).status,403);
  assert.equal((await req('/login','',adminCredentials,'https://evil.example')).status,403);
  let r=await req('/login','',adminCredentials,'null');assert.equal(r.status,303);const admin=ck(r);const a=await csrf('/admin/dashboard',admin);
+ const emptyDashboard=await req('/admin/dashboard',admin);assert.equal(emptyDashboard.status,200);const emptyHtml=await emptyDashboard.text();assert.match(emptyHtml,/Tableau de bord/);assert.match(emptyHtml,/Cotisations encaissées/);assert.match(emptyHtml,/0 F CFA/);assert.doesNotMatch(emptyHtml,/Certains indicateurs/);
+ failDashboardQuery=true;
+ const partial=await req('/admin/dashboard',admin);assert.equal(partial.status,200);const partialHtml=await partial.text();assert.match(partialHtml,/Certains indicateurs/);assert.match(partialHtml,/Indisponible/);assert.match(partialHtml,/Cotisations encaissées/);
+ failDashboardQuery=false;
  assert.equal((await req('/admin/familles',admin,{csrf:'bad',name:'Invalid',head:'Invalid'},null)).status,403);
  r=await req('/admin/familles',admin,{csrf:a,name:'Famille Test',head:'Chef Test'},null);assert.equal(r.status,303);
  const codes=[];for(const name of ['Parent Test','Enfant Test','Tiers Test']){r=await req('/admin/population/nouveau',admin,{csrf:a,name,family_id:'1',consent:'1',status:'Vivant'});assert.equal(r.status,200);codes.push((await r.text()).match(/<h2>([a-f0-9]{32})<\/h2>/)[1])}
- assert.equal(db.prepare('select count(*) n from bk_members').get().n,3);
+ assert.equal(db.prepare('select count(*) n from bk_members').get().n,3);assert.match(await (await req('/admin/dashboard',admin)).text(),/Population<\/div><div class="stat">3<\/div>/);
  assert.equal((await req('/admin/population/1/relation',admin,{csrf:a,other:'2',kind:'enfant'})).status,303);
  assert.notEqual((await req('/admin/population/2/relation',admin,{csrf:a,other:'1',kind:'enfant'})).status,303);
  r=await req('/login','',{mode:'population',head:'Chef Test',code:codes[0]},null);assert.equal(r.status,303);const pop=ck(r),p=await csrf('/population/dashboard',pop);
@@ -83,4 +88,46 @@ test('Récupération, mémorisation et double authentification TOTP',async()=>{
  assert.equal((await req('/login','',{...credentials,otp})).status,401);
  env.ADMIN_PASSWORD='password-recovery-987654321';
  assert.equal((await req('/admin/dashboard',ck(ok))).status,401);
+});
+
+test('Registre familial enrichi : séparation des familles, biographie, branches, archives, rapports et délégation',async()=>{
+ db.prepare('DELETE FROM bk_rate').run();
+ delete env.ADMIN_TOTP_SECRET;
+ const login=await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD});
+ assert.equal(login.status,303);const admin=ck(login),a=await csrf('/admin/dashboard',admin);
+ const post=(path,fields)=>req(path,admin,{csrf:a,...fields});
+ assert.equal((await req('/admin/familles/1',admin)).status,200);
+ assert.equal((await post('/admin/familles/1/branches/nouveau',{name:'Branche A',ancestor_id:'1',history:'Origine historique'})).status,303);
+ assert.equal((await post('/admin/population/1/details',{branch_id:'1',enfance:'Souvenirs de jeunesse'})).status,303);
+ assert.match(await (await req('/admin/population/1',admin)).text(),/Souvenirs de jeunesse/);
+ assert.equal((await post('/admin/familles/1/faits/nouveau',{title:'Fait historique',member_id:'1',branch_id:'1',date:'2000-01-01',category:'Tradition',description:'Mémoire'})).status,303);
+ assert.equal((await post('/admin/familles/1/evenements/nouveau',{title:'Réunion familiale',date:'2030-01-01'})).status,303);
+ for(const path of ['membres','branches','faits','faits/1','evenements','chronologie','recherche?q=Fait','galerie','documents','arbre','rapports','rapports/livre','autorisations']){
+  const response=await req('/admin/familles/1/'+path,admin);assert.equal(response.status,200,path+': '+(await response.text()).slice(0,200));
+ }
+ const csv=await req('/admin/familles/1/rapports/csv',admin);assert.equal(csv.status,200);assert.match(await csv.text(),/Parent Test/);
+ assert.match(await (await req('/admin/familles/1/arbre?membre=1',admin)).text(),/Enfant Test/);
+ assert.equal((await post('/admin/familles',{name:'Famille B',head:'Chef B'})).status,303);
+ assert.equal((await post('/admin/familles/2/faits/nouveau',{title:'Faux rattachement',member_id:'1'})).status,400);
+ assert.equal((await req('/admin/familles/2/faits/1',admin)).status,404);
+ assert.equal((await post('/admin/familles/1/autorisations',{member_id:'1',role:'contributeur'})).status,303);
+ const sess='b'.repeat(48), hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sess));
+ db.prepare('INSERT INTO bk_sessions VALUES(?,?,?,?,?)').run(Buffer.from(hash).toString('hex'),'population',1,'test-csrf',Date.now()+500000);
+ const pop='bk_session='+sess;
+ assert.equal((await req('/admin/familles/1',pop)).status,403);
+ const upload=new FormData();upload.set('csrf',a);upload.set('member_id','1');upload.set('album','Souvenirs');upload.append('files',new Blob([Uint8Array.of(255,216,255,217)],{type:'image/jpeg'}),'photo.jpg');upload.append('files',new Blob(['%PDF-1.4'],{type:'application/pdf'}),'archive.pdf');
+ const uploaded=await worker.fetch(new Request(origin+'/admin/familles/1/galerie',{method:'POST',headers:{cookie:admin,origin},body:upload}),env);assert.equal(uploaded.status,303);
+ const media=db.prepare('SELECT media_id FROM bk_family_media ORDER BY media_id').all();assert.equal(media.length,2);
+ assert.equal((await req('/media/'+media[0].media_id,pop)).status,403);
+ assert.equal((await req('/media/'+media[0].media_id,admin)).status,200);
+ assert.equal((await post('/admin/familles/1/galerie/'+media[0].media_id+'/archiver',{})).status,303);
+ assert.equal((await req('/media/'+media[0].media_id,admin)).status,404);
+ assert.equal((await post('/admin/familles/1/faits/nouveau',{title:'Fait partagé',member_id:'1',shared:'1'})).status,303);
+ const ownProfile=await (await req('/population/membres/1',pop)).text();assert.match(ownProfile,/Fait partagé/);assert.doesNotMatch(ownProfile,/Fait historique/);
+ assert.equal((await req('/admin/familles/1/rapports/csv',pop)).status,403);
+ assert.equal((await req('/population/propositions',pop,{csrf:'test-csrf',title:'Suggestion',description:'Un souvenir'})).status,303);
+ assert.equal((await post('/admin/familles/1/autorisations/1/traiter',{status:'approved'})).status,303);
+ assert.equal(db.prepare('SELECT status FROM bk_family_submissions WHERE id=1').get().status,'approved');
+ assert.equal((await post('/admin/familles/1/faits/1/archiver',{})).status,303);
+ assert.equal((await req('/admin/familles/1/faits/1',admin)).status,404);
 });

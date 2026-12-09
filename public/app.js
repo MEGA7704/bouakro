@@ -24,3 +24,9 @@ document.addEventListener('click',e=>{
  toggle.textContent=visible?'Masquer':'Afficher';
  toggle.setAttribute('aria-pressed',String(visible));
 });
+let familyZoom=1;
+document.addEventListener('click',e=>{
+ const zoom=e.target.closest('[data-tree-zoom]');
+ if(zoom){familyZoom=Math.max(.6,Math.min(1.6,familyZoom+Number(zoom.dataset.treeZoom)));document.querySelectorAll('[data-tree]').forEach(el=>el.firstElementChild.style.fontSize=(familyZoom*100)+'%')}
+ if(e.target.closest('[data-tree-expand]'))document.querySelectorAll('[data-tree] details').forEach(el=>el.open=true);
+});

@@ -113,3 +113,24 @@ body{min-width:0}
 .mfa-note{font-size:12px;color:var(--muted);margin-top:-8px;margin-bottom:15px}
 .login-help .recovery-link{display:inline-flex;align-items:center;padding:8px 12px;border:1px solid #b7cdbb;border-radius:8px;background:#f1f6f1;text-decoration:none;margin-bottom:5px}
 .login-help .recovery-link:hover{background:#e1eee1}
+.metric-unavailable{font-size:14px;color:#875b28;font-weight:650}
+.dashboard-stat{min-width:0;display:flex;flex-direction:column;gap:7px}
+.dashboard-stat .stat{line-height:1.2}
+.dashboard-stat:hover{text-decoration:none;border-color:#84a994;background:#f6faf6}
+
+/* Registre familial */
+.family-tabs{display:flex;gap:.45rem;flex-wrap:wrap;background:#fff;border:1px solid #dce6df;border-radius:12px;padding:.7rem;margin:1rem 0 1.5rem}
+.family-tabs a{padding:.65rem .9rem;border-radius:8px;text-decoration:none;color:#174d3c;font-weight:600;font-size:.9rem}
+.family-tabs a:hover,.family-tabs a.selected{background:#174d3c;color:#fff}
+.family-tree{overflow:auto;padding:1rem;background:#f3f7f4;border:1px solid #dae6dd;border-radius:12px}
+.family-tree ul{list-style:none;padding-left:1.6rem;border-left:1px solid #9db9a9}
+.family-tree summary{cursor:pointer;color:#174d3c;padding:.6rem;background:#fff;border-radius:8px;margin:.5rem 0;display:list-item}
+.family-tree li{margin:.5rem 0}
+.family-preview{max-width:100%;max-height:500px;object-fit:contain}
+.book-cover{min-height:350px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;border:3px double #b99a59;padding:2rem;background:#f7f5ed}
+.book-cover h1{font-family:Georgia,serif;font-size:clamp(2rem,4vw,4rem)}
+@media print{.admin .family-tabs{display:none}.book-cover{break-after:page}.family-tree{overflow:visible}.family-tree details{break-inside:avoid}}
+.family-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:1rem}
+.family-calendar>strong{text-align:center;font-size:.8rem}
+.family-calendar>div{min-height:74px;background:#f3f7f4;border:1px solid #dce6df;padding:.3rem;overflow-wrap:anywhere}
+.family-calendar a{display:block;font-size:.78rem;margin-top:.3rem;color:#174d3c}

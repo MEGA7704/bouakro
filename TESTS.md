@@ -19,3 +19,9 @@
 ## Mise à jour V1.2.0
 - Tests de connexion, noms du chef et code membre, récupération, mémorisation de session, TOTP valide/invalide/réutilisé et révocation lors du changement de secret.
 - Les deux scénarios de tests automatisés passent sur le simulateur D1 local. L’activation TOTP sur Cloudflare reste à effectuer par le responsable de la plateforme.
+
+## Correctif V1.2.1
+Tests locaux réussis avec un adaptateur D1 strict rejetant les bind vides : tableau de bord d’une base vide, tableau peuplé, erreur simulée sur un seul indicateur sans bloquer la page, contrôle d’accès et paiements. Le message précis de l’erreur sur Cloudflare en production n’a pas été fourni.
+
+## V1.3.0
+Migration additive, tableaux familiaux et liens, création de branche et biographie, fait/événement, recherche et archive, livre, arbre, export CSV, refus d'accès inter-famille et population, proposition et validation : tests d'intégration sur SQLite local. Pas de validation du déploiement Cloudflare réel.

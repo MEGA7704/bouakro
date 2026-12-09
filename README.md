@@ -1,4 +1,4 @@
-# BOUAKRO DIGITAL — V1.2.0
+# BOUAKRO DIGITAL — V1.2.1
 Portail de gestion du village de BOUAKRO (Diabo, Côte d’Ivoire). Source autonome HTML/CSS et Worker JavaScript, sans compilation front-end.
 
 ## 1. Préparation Cloudflare
@@ -96,3 +96,19 @@ Le secret TOTP n'est pas préconfiguré dans l'archive, afin de ne pas bloquer l
 - Aucun service SMTP ou SMS n'est configuré ; les récupérations ne sont pas envoyées automatiquement par e-mail.
 
 Les photos, la présentation pleine page, les ressources D1/KV/R2 et la gestion Wave restent inchangées.
+
+## Correctif V1.2.1 — Tableau de bord
+Les indicateurs sont calculés séparément avec des requêtes D1 statiques sans bind vide. Les registres et liens rapides restent accessibles même si un indicateur est indisponible ; aucun montant manquant n’est artificiellement affiché à zéro. Si un indicateur reste indisponible, consulter les logs Cloudflare pour la ligne [BOUAKRO dashboard] correspondante. Aucun changement du schéma D1 ni des secrets.
+
+## Mise à jour V1.3.0 — Registre familial
+**IMPORTANT — Migration obligatoire avant redéploiement :**
+1. Sauvegarder D1. Conserver la base city_d1, son identifiant, city_kv, le bucket bouakromedia et les secrets existants.
+2. Dans Cloudflare > Stockage et bases de données > D1 > city_d1 > Console, copier le contenu SQL du fichier migrations/0002_familles.sql, exécuter. Le fichier ne crée que de nouvelles tables et un index; il peut être exécuté plusieurs fois. Ne pas coller une commande npx dans la console SQL.
+3. Décompresser l'archive et mettre à jour les fichiers à la racine du dépôt GitHub déjà lié à Pages. Framework : Aucun. Commande de build : vide. Répertoire de sortie : public. Relancer le déploiement.
+4. Se connecter comme Super Administrateur > Familles > cliquer sur une famille > Vue d'ensemble.
+5. Fiche membre > Compléter la fiche pour ajouter biographie, génération, branche et autres informations. Le registre familial offre ses propres tableaux de bord, branches, faits, événements, archives, galerie R2, chronologie, arbre repliable, rapports imprimables et CSV compatible Excel, et un livre familial simplifié.
+6. Les nouveaux faits sont privés par défaut; leur partage individuel exige un membre rattaché et une case explicite. Les données d’identité et biographies enrichies ne sont pas partagées entre membres. Les archives médias importées depuis la galerie familiale sont administratives; l'import individuel historique permet les images partagées avec les mêmes règles d'autorisation existantes.
+7. La délégation de rôle permet aux administrateurs familiaux et contributeurs enregistrés, avec abonnement actif, de soumettre des propositions que le superadmin peut approuver (création d'un fait privé) ou refuser. Elle ne donne pas des droits complets d'administration directe, ni accès aux tiers. Les lecteurs gardent le rôle population. Aucun export ni impression pour la population. Les captures d'écran ne peuvent pas être empêchées de manière absolue dans un navigateur.
+8. D1 reste la source de vérité; Wave reste le lien marchand existant avec validation manuelle de chaque paiement. Aucune modification des montants, des codes d'identification ou de la sécurité TOTP.
+
+Limites de cette version : livre familial simplifié (impression navigateur, pas de moteur PDF dédié); export CSV, pas de fichier XLSX natif; pas de notifications automatiques, de génération d'invitations, d'administration familiale autonome, ni de réglage fin des autorisations par module. Limites techniques : descriptions complémentaires jusqu'à 100 000 caractères par champ; galerie 10 fichiers/10 Mo par import; arbre limité en profondeur et taille. Les médias classés sont archivés et masqués, pas supprimés du stockage R2. Aucun test de déploiement sur votre compte Cloudflare réel.
