@@ -1,11 +1,11 @@
-# BOUAKRO DIGITAL — V1.0
+# BOUAKRO DIGITAL — V1.2.0
 Portail de gestion du village de BOUAKRO (Diabo, Côte d’Ivoire). Source autonome HTML/CSS et Worker JavaScript, sans compilation front-end.
 
 ## 1. Préparation Cloudflare
 - Prérequis : compte Cloudflare disposant des droits sur les ressources fournies, Node.js et npm pour le déploiement en ligne de commande.
 - D1 : city_d1, identifiant 1d3c42a7-40dd-43a5-b7fe-fe2e45b1ed04
 - KV : city_kv, identifiant bf7a90b53d0f4839a5e8a1ad06c1b837
-- R2 : créer un bucket privé nommé bouakro-media. Ne pas activer l’accès public. Binding city_r2.
+- R2 : créer un bucket privé nommé bouakromedia. Ne pas activer l’accès public. Binding city_r2.
 - Les bindings exacts figurent dans wrangler.toml. Les identifiants sont des références de ressources et ne remplacent pas l'autorisation de votre compte.
 
 ## 2. Installation
@@ -13,7 +13,7 @@ Décompresser le ZIP et ouvrir le dossier bouakro dans un terminal.
 
     npm install
     npx wrangler login
-    npx wrangler r2 bucket create bouakro-media
+    npx wrangler r2 bucket create bouakromedia
     npx wrangler pages project create bouakro-digital
     npx wrangler d1 migrations apply city_d1 --remote
     npx wrangler pages deploy public --project-name bouakro-digital
@@ -28,7 +28,7 @@ Dans Pages > Settings > Variables and Secrets (Production), créer :
 - CODE_PEPPER : valeur secrète aléatoire, au moins 32 caractères, à conserver durablement dans un coffre. Génération locale possible : node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 Ces valeurs sont lues uniquement côté Worker. Configurer les variables dans Preview aussi si vous utilisez un aperçu. Redéployer après configuration. Aucun mot de passe par défaut.
 
-Accéder à l'adresse Pages, cliquer Super Administrateur, saisir votre email et mot de passe. L'authentification de la V1 repose sur un secret Cloudflare et des sessions D1. Pour un usage réel avec des dossiers sensibles, effectuer un audit sécurité, ajouter MFA (par exemple un dispositif d'accès compatible avec les deux espaces) et organiser la protection des données avant le recensement.
+Accéder à l'adresse Pages, cliquer Super Administrateur, saisir votre email et mot de passe. L'authentification de la V1 repose sur un secret Cloudflare et des sessions D1. Pour un usage réel avec des dossiers sensibles, effectuer un audit sécurité, activer la double authentification administrateur décrite ci-dessous et organiser la protection des données avant le recensement.
 
 ## 4. Utilisation
 1. Créer une famille et indiquer le chef.
@@ -64,6 +64,35 @@ Lancer npm test avec Node.js 22.13+ (tests utilisant SQLite natif). Les tests em
 
 V1 opérationnelle au niveau du code : connexion, fiches, relations et arbre de descendants, faits, fichiers R2, listes imprimables, archives, espace population, formulaires Wave distincts, validation manuelle, registres par activité, publication publique et paramètres KV.
 
-Les modules sectoriels (foncier, projets, chefferie, quartiers, ménages, infrastructures, économie, éducation, solidarité, associations, événements, histoire, documents, courriers, demandes et trésorerie) sont des registres structurés partageant un moteur de gestion. Ils ne constituent pas encore des applications métiers approfondies (cartographie GPS, comptabilité complète en partie double, historique automatique des mandats, suivi budgétaire détaillé, livre de village automatisé, cartes QR, intégration SMS/WhatsApp, exports Excel et MFA ne sont pas inclus). Le rapport individuel est la fiche consolidée imprimable. Les rapports PDF sont réalisés par la fonction d'impression du navigateur. La durée d'abonnement retenue en V1 est de 30/365 jours, pas des mois calendaires. Pas de données fictives dans le schéma.
+Les modules sectoriels (foncier, projets, chefferie, quartiers, ménages, infrastructures, économie, éducation, solidarité, associations, événements, histoire, documents, courriers, demandes et trésorerie) sont des registres structurés partageant un moteur de gestion. Ils ne constituent pas encore des applications métiers approfondies (cartographie GPS, comptabilité complète en partie double, historique automatique des mandats, suivi budgétaire détaillé, livre de village automatisé, cartes QR, intégration SMS/WhatsApp, exports Excel ne sont pas inclus). Le rapport individuel est la fiche consolidée imprimable. Les rapports PDF sont réalisés par la fonction d'impression du navigateur. La durée d'abonnement retenue en V1 est de 30/365 jours, pas des mois calendaires. Pas de données fictives dans le schéma.
 
 Avant déploiement à grande échelle : validation de conformité locale, consentements explicites et documentés, revue sécurité, test d'accès avec plusieurs familles, test de fichiers réels, test de charge, plan de sauvegarde et de continuité.
+
+## Mise à jour V1.1.0
+Nouvelle présentation pleine largeur et accueil institutionnel avec les deux photographies fournies du chef du village. Les deux fichiers JPEG sont des ressources publiques et ne concernent pas le stockage R2 privé des dossiers des membres. Le menu administratif peut être replié sur ordinateur. Aucun changement du schéma D1, des paramètres KV, de R2 ou des paiements Wave. Conserver les secrets existants.
+
+
+## Mise à jour V1.2.0 — Connexion et double authentification
+### Super Administrateur
+- Adresse électronique, mot de passe, bouton Afficher/Masquer.
+- Se souvenir de moi : session persistante de 7 jours au maximum. Sans cette option, session de navigateur limitée côté serveur à 8 heures. Ne pas l'utiliser sur un appareil partagé.
+- Mot de passe oublié : page de récupération via le responsable Cloudflare. Il faut modifier ADMIN_PASSWORD et redéployer. Aucun envoi automatique, aucun dévoilement du mot de passe.
+- Double authentification TOTP : à activer selon la procédure ci-dessous. Une fois le secret renseigné, le code à six chiffres est obligatoire à chaque nouvelle connexion administrateur. Le code expire selon un intervalle de 30 secondes (tolérance d'un intervalle pour le décalage d'horloge), et un code déjà accepté ne peut pas être réutilisé.
+- Après cette mise à jour les anciennes sessions administratives sont invalidées ; reconnectez-vous. Une modification des identifiants ou du secret TOTP révoque les sessions administratives précédentes.
+
+### Activation TOTP
+1. Dans un terminal local ouvert dans le dossier du projet, exécutez : `node scripts/generate-totp-secret.mjs`.
+2. Conservez la clé aléatoire Base32 obtenue en lieu sûr ; ne publiez pas cette clé dans GitHub ni dans une conversation.
+3. Dans une application d'authentification TOTP (par exemple Google Authenticator, Microsoft Authenticator en mode autre compte, ou Aegis), ajoutez un compte manuellement avec la même clé. Nom du compte : BOUAKRO DIGITAL. Type : basé sur le temps (TOTP), SHA-1, 6 chiffres, intervalle de 30 secondes.
+4. Dans Cloudflare Pages > projet Bouakro > Settings > Variables and Secrets, créez le secret ADMIN_TOTP_SECRET avec cette clé et redéployez. Les trois secrets ADMIN_EMAIL, ADMIN_PASSWORD et CODE_PEPPER restent inchangés.
+5. Ouvrez l'espace Super Administrateur et saisissez l'adresse, le mot de passe et le code à six chiffres en cours. Ne jamais partager le secret ou les codes.
+6. Gardez un accès sûr et indépendant à votre compte Cloudflare. Si le téléphone est perdu, générez une nouvelle clé et configurez le nouveau téléphone puis remplacez le secret dans Cloudflare et redéployez.
+Le secret TOTP n'est pas préconfiguré dans l'archive, afin de ne pas bloquer l'accès administratif existant. L'activation est recommandée avant tout traitement de dossiers privés. Le stockage de l'anti-rejeu réutilise la table bk_settings. Pas de migration SQL nécessaire.
+
+### Population
+- Nom et prénoms du chef de famille et code unique du membre, vérifiés conjointement en D1.
+- Bouton Accéder à mon espace.
+- Code d'identification oublié : page de récupération auprès de la chefferie. Après vérification de l'identité, générer un nouveau code depuis la fiche membre : l'ancien code et les sessions précédentes sont révoqués.
+- Aucun service SMTP ou SMS n'est configuré ; les récupérations ne sont pas envoyées automatiquement par e-mail.
+
+Les photos, la présentation pleine page, les ressources D1/KV/R2 et la gestion Wave restent inchangées.

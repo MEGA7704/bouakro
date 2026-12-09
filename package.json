@@ -1,1 +1,15 @@
-{"name":"bouakro-digital","version":"1.0.0","type":"module","private":true,"scripts":{"test":"node --test tests/*.test.mjs","dev":"wrangler pages dev public","deploy":"wrangler pages deploy public"},"devDependencies":{"wrangler":"^4.0.0"}}
+{
+  "name": "bouakro-digital",
+  "version": "1.2.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "dev": "wrangler pages dev public",
+    "deploy": "wrangler pages deploy public",
+    "totp:secret": "node scripts/generate-totp-secret.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

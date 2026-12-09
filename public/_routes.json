@@ -1,1 +1,13 @@
-{"version":1,"include":["/*"],"exclude":["/style.css","/app.js","/village.svg"]}
+{
+  "version": 1,
+  "include": [
+    "/*"
+  ],
+  "exclude": [
+    "/style.css",
+    "/app.js",
+    "/village.svg",
+    "/chef-bouakro.jpg",
+    "/chef-tenue-traditionnelle.jpg"
+  ]
+}

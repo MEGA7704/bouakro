@@ -10,9 +10,34 @@ const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),v=>v.toSt
 const enc=new TextEncoder();
 async function digest(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s))),v=>v.toString(16).padStart(2,'0')).join('')}
 async function hmac(s,key){const k=await crypto.subtle.importKey('raw',enc.encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',k,enc.encode(s))),v=>v.toString(16).padStart(2,'0')).join('')}
+// RFC 6238, six digits, 30-second time steps; a valid step is consumed in D1.
+function decodeBase32(secret){
+ const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', value=String(secret||'').toUpperCase().replace(/\s+/g,'').replace(/=+$/,'');
+ if(!/^[A-Z2-7]{32,104}$/.test(value))return null;
+ const bytes=[];let acc=0,bits=0;
+ for(const c of value){acc=(acc<<5)|alphabet.indexOf(c);bits+=5;if(bits>=8){bits-=8;bytes.push((acc>>>bits)&255)}}
+ if(bits&&(acc&((1<<bits)-1)))return null;
+ return Uint8Array.from(bytes);
+}
+async function totpStep(secret,code,now=Date.now()){
+ const bytes=decodeBase32(secret);if(!bytes)return null;
+ if(!/^\d{6}$/.test(code))return null;
+ const key=await crypto.subtle.importKey('raw',bytes,{name:'HMAC',hash:'SHA-1'},false,['sign']);
+ const center=Math.floor(now/30000);
+ for(const step of [center,center-1,center+1]){
+  const counter=new Uint8Array(8);new DataView(counter.buffer).setBigUint64(0,BigInt(step));
+  const mac=new Uint8Array(await crypto.subtle.sign('HMAC',key,counter)),offset=mac[mac.length-1]&15;
+  const n=(new DataView(mac.buffer).getUint32(offset)&0x7fffffff)%1000000;
+  if(equal(String(n).padStart(6,'0'),code))return step;
+ }
+ return null;
+}
+async function adminSessionPrefix(env){
+ return 'admin.'+await hmac(JSON.stringify([norm(env.ADMIN_EMAIL),env.ADMIN_PASSWORD,env.ADMIN_TOTP_SECRET||'']),env.CODE_PEPPER)+'.';
+}
 const norm=v=>String(v||'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').trim().replace(/\s+/g,' ').toLowerCase();
 function equal(a,b){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0}
-const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store, private','x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'no-referrer','content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'","permissions-policy":"camera=(), microphone=(), geolocation=()"};
+const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store, private','x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'same-origin','content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'","permissions-policy":"camera=(), microphone=(), geolocation=()"};
 const html=(body,status=200,extra={})=>new Response(body,{status,headers:{...headers,...extra}});
 const go=(path,extra={})=>new Response(null,{status:303,headers:{...headers,location:path,...extra}});
 const page=(title,body,role='')=>'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+' · BOUAKRO DIGITAL</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head><body class="'+esc(role)+'">'+body+'</body></html>';
@@ -39,14 +64,26 @@ function shell(s,title,body,path){
  const admin=s.role==='admin', base=admin?'/admin':'/population';
  const nav=admin?{ 'Pilotage':[['dashboard','Tableau de bord'],['population','Population'],['familles','Familles'],['genealogie','Généalogie']], 'Administration':Object.entries(modules).map(([k,v])=>[k,v[0]]), 'Finances et archives':[['cotisations','Cotisations Wave'],['paiements','Paiements'],['rapports','Rapports'],['parametres','Paramètres'],['archives','Corbeille'],['audit','Journal des opérations']]}:{'Mon espace':[['dashboard','Tableau de bord'],['profil','Mon profil'],['descendants','Mes descendants et conjoints'],['abonnement','Mon abonnement'],['cotisations','Cotisations Wave'],['paiements','Mes paiements'],['demandes','Mes demandes'],['evenements','Événements'],['projets','Projets'],['courriers','Communiqués']]};
  const menu=Object.entries(nav).map(([g,items])=>'<h4>'+esc(g)+'</h4>'+items.map(([k,v])=>link(base+'/'+k,v,path.startsWith(base+'/'+k)?'active':'')).join('')).join('');
- return page(title,'<div class="shell"><aside>'+brand+menu+'</aside><div><header class="top"><button class="menu-toggle secondary" data-menu aria-label="Menu">☰</button>'+brand+'<div class="actions"><span class="muted">'+(admin?'Super Administrateur':esc(s.name))+'</span>'+form(s,'/logout','','Déconnexion')+'</div></header><main class="main">'+body+'</main><footer class="foot">BOUAKRO DIGITAL · Commune de Diabo · Espace '+(admin?'administratif':'privé')+'</footer></div></div>'+(!admin?'<div class="watermark" aria-hidden="true">'+esc(ref(s.member_id)+' • '+new Date().toISOString().slice(0,16))+'</div>':''),admin?'admin':'population');
+ return page(title,'<div class="shell"><aside>'+brand+menu+'</aside><div><header class="top"><button class="menu-toggle secondary" data-menu aria-label="Afficher ou masquer le menu" aria-expanded="true">☰</button>'+brand+'<div class="actions"><span class="muted">'+(admin?'Super Administrateur':esc(s.name))+'</span>'+form(s,'/logout','','Déconnexion')+'</div></header><main class="main">'+body+'</main><footer class="foot">BOUAKRO DIGITAL · Commune de Diabo · Espace '+(admin?'administratif':'privé')+'</footer></div></div>'+(!admin?'<div class="watermark" aria-hidden="true">'+esc(ref(s.member_id)+' • '+new Date().toISOString().slice(0,16))+'</div>':''),admin?'admin':'population');
 }
-function publicHeader(){return '<header class="public-head">'+link('/','BOUAKRO DIGITAL','brand')+'<nav>'+publicMods.map(k=>link('/'+k,modules[k][0])).join('')+link('/','Connexion')+'</nav></header>'}
+function publicHeader(){return '<header class="public-head"><a href="/" class="public-brand">'+brand+'</a><nav aria-label="Navigation publique">'+link('/histoire','Histoire')+link('/evenements','Événements')+link('/projets','Développement')+link('/courriers','Communiqués')+link('/','Connexion','nav-login')+'</nav></header>'}
+function landing(admin,loginCsrf,description,mfaEnabled){
+ const links=[['01','/histoire','Histoire & traditions','Préserver la mémoire et le patrimoine de Bouakro.'],['02','/evenements','Vie du village','Retrouver les cérémonies et événements publics.'],['03','/projets','Développement','Découvrir les projets et initiatives communautaires.'],['04','/courriers','Communiqués','Consulter les informations publiées par la chefferie.']];
+ return publicHeader()+
+ '<main class="home-page"><div class="welcome-band"><span><i class="flag" aria-hidden="true"></i> RÉPUBLIQUE DE CÔTE D’IVOIRE</span><span>Commune de Diabo · Village de Bouakro</span></div>'+
+ '<div class="landing"><section class="hero" aria-labelledby="welcome-title"><div class="hero-content"><p class="eyebrow">PORTAIL INSTITUTIONNEL DU VILLAGE</p><span class="hero-rule"></span><h1 id="welcome-title">Bienvenue à <strong>Bouakro.</strong></h1><p class="hero-tagline">Notre village, notre histoire, notre avenir.</p><p class="hero-description">'+esc(description)+'</p><div class="actions">'+link('/histoire','Découvrir notre village →','btn hero-primary')+link('/projets','Nos projets','btn hero-secondary')+'</div><div class="hero-values"><span>UNITÉ</span><span>TRANSMISSION</span><span>DÉVELOPPEMENT</span></div></div>'+
+ '<figure class="chief-portrait"><div class="chief-image"><img src="/chef-bouakro.jpg" alt="Portrait du chef du village de Bouakro" width="626" height="748"></div><figcaption><span class="chief-role">CHEFFERIE TRADITIONNELLE</span><strong>KOUAKOU AMANI DENIS</strong><span>Chef du village de Bouakro</span></figcaption></figure></section>'+
+ '<section class="login" aria-labelledby="login-title"><div class="login-emblem" aria-hidden="true">B</div><p class="eyebrow">PORTAIL PRIVÉ & SÉCURISÉ</p><h2 id="login-title">Accédez à votre espace</h2><p class="muted">Connectez-vous pour consulter vos informations et les services du village.</p><div class="tabs">'+link('/','Population',admin?'':'active')+link('/?connexion=admin','Super Administrateur',admin?'active':'')+'</div>'+
+ '<form method="post" action="/login"><input type="hidden" name="login_csrf" value="'+esc(loginCsrf)+'"><input type="hidden" name="mode" value="'+(admin?'admin':'population')+'">'+(admin?'<label for="admin-email">Adresse électronique<input id="admin-email" name="email" type="email" autocomplete="username" required></label><div class="password-field"><label for="admin-password">Mot de passe</label><div class="password-wrap"><input id="admin-password" name="password" type="password" autocomplete="current-password" required><button type="button" class="password-toggle" data-password-toggle="admin-password" aria-pressed="false">Afficher</button></div></div>'+(mfaEnabled?'<label for="admin-otp">Code de double authentification<input id="admin-otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="6 chiffres"></label><p class="mfa-note">Saisissez le code temporaire de votre application d’authentification.</p>':'')+'<div class="login-options"><label class="remember"><input type="checkbox" class="check" name="remember" value="1"> Se souvenir de moi</label>'+link('/recuperation-admin','Mot de passe oublié ?')+'</div>':'<label for="family-head">Nom et prénoms du chef de famille<input id="family-head" name="head" type="text" autocomplete="username" required></label><label for="member-code">Code d’identification unique et confidentiel du membre<input id="member-code" name="code" type="password" autocomplete="current-password" required></label>')+'<button class="login-submit">'+(admin?'Se connecter':'Accéder à mon espace')+' <span aria-hidden="true">→</span></button></form><div class="login-help">'+(admin?'<strong>Connexion réservée à la gestion administrative.</strong>':'<p>'+link('/recuperation-code','Code d’identification oublié ?','recovery-link')+'</p><p>Seuls les membres enregistrés par la chefferie peuvent accéder à leur espace.</p>')+'</div><div class="login-secure"><span aria-hidden="true">✓</span> Vos informations personnelles sont protégées.</div></section></div>'+
+ '<section class="home-services"><div class="section-heading"><div><p class="eyebrow">DÉCOUVREZ BOUAKRO</p><h2>Un village, des services, un avenir commun.</h2></div><p>Les rubriques publiques du village, accessibles à tous.</p></div><div class="services-grid">'+links.map(([n,url,label,desc])=>'<a class="service-card" href="'+url+'"><span class="service-number">'+n+'</span><h3>'+label+'</h3><p>'+desc+'</p><span class="service-link">Consulter →</span></a>').join('')+'</div></section>'+
+ '<section class="chief-section"><img src="/chef-tenue-traditionnelle.jpg" alt="Le chef du village en tenue traditionnelle" width="570" height="867" loading="lazy"><div><p class="eyebrow">PATRIMOINE & IDENTITÉ</p><h2>La chefferie au service de la communauté.</h2><p>BOUAKRO DIGITAL est un espace de conservation de la mémoire familiale et villageoise, de transmission de notre patrimoine et de suivi des initiatives collectives.</p>'+link('/courriers','Consulter les communiqués de la chefferie →','btn secondary')+'</div></section></main>'+
+ '<footer class="home-footer"><div>'+brand+'<p>Portail du village de Bouakro · Commune de Diabo, Côte d’Ivoire</p></div><div>'+link('/histoire','Histoire')+link('/projets','Projets')+link('/','Mon espace')+'<small>© BOUAKRO DIGITAL</small></div></footer>';
+}
 function age(b,d){const start=new Date(b),end=d?new Date(d):new Date();if(isNaN(start)||isNaN(end)||end<start)return 'Non renseigné';let a=end.getUTCFullYear()-start.getUTCFullYear();if(end.toISOString().slice(5,10)<start.toISOString().slice(5,10))a--;return a+' ans'}
 const memberFields=[['Nom et prénoms','name'],['Sexe','sex'],['Date de naissance','birth','date'],['Lieu de naissance','birthplace'],['Résidence actuelle','residence'],['Téléphone','phone'],['Email','email','email'],['Profession','profession'],['Niveau d’études','education'],['Situation matrimoniale','marital'],['Nationalité','nationality'],['Ménage','household'],['Date de décès','death','date'],['Lieu d’inhumation','burial'],['Biographie / description','biography','textarea']];
 export default {async fetch(req,env){
  const u=new URL(req.url), path=u.pathname.replace(/\/$/,'')||'/', parts=path.split('/').filter(Boolean);
- if(['/style.css','/app.js','/village.svg'].includes(path))return env.ASSETS.fetch(req);
+ if(['/style.css','/app.js','/village.svg','/chef-bouakro.jpg','/chef-tenue-traditionnelle.jpg'].includes(path))return env.ASSETS.fetch(req);
  const db=env.city_d1;
  const sql=(q,...args)=>db.prepare(q).bind(...args), all=async(q,...args)=>(await sql(q,...args).all()).results, one=(q,...args)=>sql(q,...args).first(), run=(q,...args)=>sql(q,...args).run();
  const audit=(s,action,d)=>run('INSERT INTO bk_audit(actor,action,detail) VALUES(?,?,?)',s.role==='admin'?'admin':ref(s.member_id),action,String(d));
@@ -55,36 +92,63 @@ export default {async fetch(req,env){
  assert(db,'D1 non configurée. Appliquez le schéma SQL.',503);
  const token=req.headers.get('cookie')?.match(/(?:^|;\s*)bk_session=([a-f0-9]{48})(?:;|$)/)?.[1];
  if(token)s=await one('SELECT s.*,m.name,m.expiry FROM bk_sessions s LEFT JOIN bk_members m ON m.id=s.member_id WHERE token=? AND expires>? AND (s.role=\'admin\' OR m.archived=0)',await digest(token),Date.now());
+ if(s?.role==='admin'){if(!env.CODE_PEPPER||!env.ADMIN_PASSWORD||!env.ADMIN_EMAIL||!s.csrf.startsWith(await adminSessionPrefix(env)))s=null;}
  let f=null;
  if(req.method==='POST'){
-  assert(req.headers.get('origin')===u.origin,'Origine non autorisée',403);
+  // Some browsers omit Origin or send "null" on form submissions. A
+  // verified CSRF token is mandatory in either case; never trust null alone.
+  const source=req.headers.get('origin');
+  const referer=req.headers.get('referer');
+  assert(req.headers.get('sec-fetch-site')!=='cross-site','Origine non autorisée',403);
+  if(source&&source!=='null')assert(source===u.origin,'Origine non autorisée',403);
+  else if(referer){let origin;try{origin=new URL(referer).origin}catch{}assert(origin===u.origin,'Origine non autorisée',403)}
   const size=Number(req.headers.get('content-length')||0);assert(size<=12582912,'Fichier trop volumineux',413);
   f=await req.formData();
   if(path!=='/login'){assert(s,'Connectez-vous',401);assert(equal(pick(f,'csrf'),s.csrf),'Session invalide',403)}
  }else assert(req.method==='GET','Méthode non autorisée',405);
  if(path==='/login'&&f){
+  const loginCookie=req.headers.get('cookie')?.match(/(?:^|;\s*)__Host-bk_login=([a-f0-9]{48})(?:;|$)/)?.[1];
+  assert(loginCookie&&equal(pick(f,'login_csrf'),loginCookie),'Formulaire de connexion expiré. Revenez à l’accueil et réessayez.',403);
   assert(env.ADMIN_EMAIL&&env.ADMIN_PASSWORD&&env.CODE_PEPPER&&env.ADMIN_PASSWORD.length>=16&&env.CODE_PEPPER.length>=32,'Configuration de sécurité incomplète.',503);
   const key='login:'+await digest(req.headers.get('CF-Connecting-IP')||'local'), t=Math.floor(Date.now()/900000);
   await run('INSERT INTO bk_rate VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN window=excluded.window THEN attempts+1 ELSE 1 END,window=excluded.window',key,t);
   const rate=await one('SELECT attempts FROM bk_rate WHERE key=?',key);assert(rate.attempts<=10,'Trop de tentatives. Réessayez dans 15 minutes.',429);
   let role='population',mid=null;
   if(f.get('mode')==='admin'){
-   assert(norm(f.get('email'))===norm(env.ADMIN_EMAIL)&&equal(await digest(pick(f,'password')),await digest(env.ADMIN_PASSWORD)),'Identifiants incorrects',401);role='admin';
+   assert(norm(f.get('email'))===norm(env.ADMIN_EMAIL)&&equal(await digest(String(f.get('password')||'')),await digest(env.ADMIN_PASSWORD)),'Identifiants incorrects',401);
+   if(env.ADMIN_TOTP_SECRET){
+    assert(decodeBase32(env.ADMIN_TOTP_SECRET),'Double authentification mal configurée. Contactez le responsable Cloudflare.',503);
+    const step=await totpStep(env.ADMIN_TOTP_SECRET,pick(f,'otp'));
+    assert(step!==null,'Code de double authentification incorrect ou expiré.',401);
+    const replayKey='bk:admin:totp:'+await hmac(env.ADMIN_TOTP_SECRET,env.CODE_PEPPER);
+    const consumed=await run("INSERT INTO bk_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE CAST(bk_settings.value AS INTEGER)<CAST(excluded.value AS INTEGER)",replayKey,String(step));
+    assert(consumed.meta.changes===1,'Ce code a déjà été utilisé. Attendez le prochain code.',401);
+   }
+   role='admin';
   }else{
    const code=pick(f,'code').toLowerCase(),m=await one('SELECT m.id,f.head FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.code_hash=? AND m.archived=0 AND f.archived=0',await hmac(code,env.CODE_PEPPER));
    assert(m&&norm(m.head)===norm(f.get('head')),'Identifiants incorrects',401);mid=m.id;
   }
-  const tok=random();await run('INSERT INTO bk_sessions VALUES(?,?,?,?,?)',await digest(tok),role,mid,random(),Date.now()+8*3600000);
+  const remember=role==='admin'&&chk(f,'remember')===1,ttl=remember?7*86400:8*3600;
+  const csrfToken=role==='admin'?(await adminSessionPrefix(env))+random():random();
+  const tok=random();await run('INSERT INTO bk_sessions VALUES(?,?,?,?,?)',await digest(tok),role,mid,csrfToken,Date.now()+ttl*1000);
+  if(s)await run('DELETE FROM bk_sessions WHERE token=?',s.token);
   await audit({role,member_id:mid},'Connexion','Session ouverte');
-  return go('/'+role+'/dashboard',{'set-cookie':'bk_session='+tok+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800'});
+  return go('/'+role+'/dashboard',{'set-cookie':'bk_session='+tok+'; Path=/; HttpOnly; Secure; SameSite=Strict'+(remember?'; Max-Age='+ttl:'')});
  }
  if(path==='/logout'&&f){await run('DELETE FROM bk_sessions WHERE token=?',s.token);return go('/',{'set-cookie':'bk_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0'})}
  if(path==='/'){
   if(s)return go('/'+s.role+'/dashboard');
   const admin=u.searchParams.get('connexion')==='admin';
+  const loginCsrf=req.headers.get('cookie')?.match(/(?:^|;\s*)__Host-bk_login=([a-f0-9]{48})(?:;|$)/)?.[1]||random();
   let description='BOUAKRO, une communauté unie autour de sa mémoire, de ses traditions et de son développement.';
   try{description=await env.city_kv?.get('bk:public:description')||description}catch{}
-  return html(page('Accueil',publicHeader()+'<div class="landing"><section class="hero"><img src="/village.svg" alt="Illustration d’un village ivoirien"><div class="hero-content"><p class="eyebrow">Commune de Diabo · Côte d’Ivoire</p><h1>Notre village, notre histoire, notre avenir.</h1><p>'+esc(description)+'</p><div class="actions">'+link('/histoire','Notre histoire','btn secondary')+link('/projets','Nos projets','btn secondary')+'</div></div></section><section class="login"><p class="eyebrow">Portail sécurisé</p><h2>Bienvenue à Bouakro</h2><p class="muted">Sélectionnez votre espace de connexion.</p><div class="tabs">'+link('/','Population',admin?'':'active')+link('/?connexion=admin','Super Administrateur',admin?'active':'')+'</div><form method="post" action="/login"><input type="hidden" name="mode" value="'+(admin?'admin':'population')+'">'+(admin?field('Adresse électronique','email','','email',true)+field('Mot de passe','password','','password',true):field('Nom du chef de famille','head','','text',true)+field('Code d’identification confidentiel','code','','password',true))+'<button>Se connecter</button></form><div class="alert">Code ou mot de passe oublié ? Contactez la chefferie ou le responsable de la plateforme.</div><small>Les données privées sont protégées et accessibles uniquement aux personnes autorisées.</small></section></div><footer class="foot">BOUAKRO DIGITAL · Tous droits réservés</footer>'));
+  return html(page('Accueil',landing(admin,loginCsrf,description,Boolean(env.ADMIN_TOTP_SECRET)),'home'),200,{'set-cookie':'__Host-bk_login='+loginCsrf+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=1800'});
+ }
+ if(!f&&['/recuperation-admin','/recuperation-code'].includes(path)){
+  const admin=path==='/recuperation-admin',title=admin?'Mot de passe oublié':'Code d’identification oublié';
+  const recovery=admin?'<p>Le compte Super Administrateur est administré dans Cloudflare. Aucun mot de passe ne peut être envoyé ni affiché sur ce portail.</p><ol><li>Connectez-vous à votre compte Cloudflare autorisé.</li><li>Ouvrez Workers &amp; Pages, le projet Bouakro puis Paramètres → Variables et secrets.</li><li>Remplacez le secret ADMIN_PASSWORD par un nouveau mot de passe fort (16 caractères minimum), puis redéployez. Les anciennes sessions administratives seront invalidées.</li><li>Si vous avez perdu votre application d’authentification, faites renouveler ADMIN_TOTP_SECRET et reconfigurez-la.</li></ol><p>Si vous ne disposez pas de cet accès, contactez le responsable de la plateforme.</p>':'<p>Adressez-vous à la chefferie ou au responsable du registre villageois. Présentez votre identité et le nom complet de votre chef de famille. Après vérification, le Super Administrateur pourra générer un nouveau code depuis votre fiche individuelle.</p><p>Votre ancien code et vos sessions seront révoqués. Ne communiquez jamais votre code confidentiel à une tierce personne.</p>';
+  return html(page(title,publicHeader()+'<main class="public-content">'+head(title)+card(recovery+'<div class="actions">'+btn(admin?'/?connexion=admin':'/','Retour à la connexion')+'</div>')+'</main>'));
  }
  if(publicMods.includes(parts[0])&&parts.length<=2&&!f){
   const rows=parts[1]?await all('SELECT * FROM bk_records WHERE module=? AND id=? AND public=1 AND member_id IS NULL AND archived=0',parts[0],parts[1]):await all('SELECT * FROM bk_records WHERE module=? AND public=1 AND member_id IS NULL AND archived=0 ORDER BY id DESC LIMIT 100',parts[0]);
