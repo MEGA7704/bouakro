@@ -1,4 +1,3 @@
--- Migration additive : ne supprime ni ne modifie les données existantes.
 CREATE TABLE IF NOT EXISTS bk_family_branches (
  id INTEGER PRIMARY KEY AUTOINCREMENT, family_id INTEGER NOT NULL REFERENCES bk_families(id), name TEXT NOT NULL, reference TEXT DEFAULT '', ancestor_id INTEGER REFERENCES bk_members(id), responsible_id INTEGER REFERENCES bk_members(id), history TEXT DEFAULT '', UNIQUE(family_id,name)
 );

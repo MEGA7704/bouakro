@@ -25,3 +25,6 @@ Tests locaux réussis avec un adaptateur D1 strict rejetant les bind vides : tab
 
 ## V1.3.0
 Migration additive, tableaux familiaux et liens, création de branche et biographie, fait/événement, recherche et archive, livre, arbre, export CSV, refus d'accès inter-famille et population, proposition et validation : tests d'intégration sur SQLite local. Pas de validation du déploiement Cloudflare réel.
+
+## V1.3.1
+Format court automatique, unicité des codes créés, collision simulée, non-réattribution des codes courts réservés, ancien format compatible, renouvellement et invalidation des sessions, casse et vérification du nom, limitation par famille. Quatre scénarios d'intégration locaux réussis.

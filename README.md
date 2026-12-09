@@ -112,3 +112,11 @@ Les indicateurs sont calculés séparément avec des requêtes D1 statiques sans
 8. D1 reste la source de vérité; Wave reste le lien marchand existant avec validation manuelle de chaque paiement. Aucune modification des montants, des codes d'identification ou de la sécurité TOTP.
 
 Limites de cette version : livre familial simplifié (impression navigateur, pas de moteur PDF dédié); export CSV, pas de fichier XLSX natif; pas de notifications automatiques, de génération d'invitations, d'administration familiale autonome, ni de réglage fin des autorisations par module. Limites techniques : descriptions complémentaires jusqu'à 100 000 caractères par champ; galerie 10 fichiers/10 Mo par import; arbre limité en profondeur et taille. Les médias classés sont archivés et masqués, pas supprimés du stockage R2. Aucun test de déploiement sur votre compte Cloudflare réel.
+
+## V1.3.1 — Codes de connexion courts
+- Nouveau format automatique : trois chiffres aléatoires, BK, quatre chiffres aléatoires (exemple fictif : 458BK2600). Les zéros initiaux sont conservés.
+- Contrôle de l'unicité dans D1 et réservation permanente des nouveaux codes courts dans bk_settings, sans stockage en clair. Les codes courts renouvelés à partir de cette version ne sont pas réattribués (tant que les paramètres et le secret CODE_PEPPER sont conservés).
+- Les anciens codes de 32 caractères fonctionnent encore. Pour les remplacer, ouvrir Population > fiche du membre > Administration du compte > Générer un nouveau code. L'ancien code et les sessions associées sont révoqués. Le code est affiché une seule fois.
+- Les codes sont insensibles à la casse. Le nom du chef de famille reste obligatoire.
+- Le format contient 10 millions de combinaisons et est moins résistant aux essais que le format long. Les contrôles de tentatives sont maintenus par IP (10 par période de 15 minutes) et renforcés par nom de chef normalisé (50 par période de 15 minutes). Ne communiquer le code qu'au membre concerné.
+- Aucune migration supplémentaire n'est requise si la migration V1.3 est déjà en place. Mettre à jour le dépôt et redéployer Pages. Conserver city_d1, city_kv, bouakromedia et les secrets existants.

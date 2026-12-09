@@ -27,7 +27,8 @@ test('Parcours de bout en bout : comptes, membres, relations, abonnements et cot
  failDashboardQuery=false;
  assert.equal((await req('/admin/familles',admin,{csrf:'bad',name:'Invalid',head:'Invalid'},null)).status,403);
  r=await req('/admin/familles',admin,{csrf:a,name:'Famille Test',head:'Chef Test'},null);assert.equal(r.status,303);
- const codes=[];for(const name of ['Parent Test','Enfant Test','Tiers Test']){r=await req('/admin/population/nouveau',admin,{csrf:a,name,family_id:'1',consent:'1',status:'Vivant'});assert.equal(r.status,200);codes.push((await r.text()).match(/<h2>([a-f0-9]{32})<\/h2>/)[1])}
+ const codes=[];for(const name of ['Parent Test','Enfant Test','Tiers Test']){r=await req('/admin/population/nouveau',admin,{csrf:a,name,family_id:'1',consent:'1',status:'Vivant'});assert.equal(r.status,200);codes.push((await r.text()).match(/<h2>([0-9]{3}BK[0-9]{4})<\/h2>/)[1])}
+ assert.equal(new Set(codes).size,3);
  assert.equal(db.prepare('select count(*) n from bk_members').get().n,3);assert.match(await (await req('/admin/dashboard',admin)).text(),/Population<\/div><div class="stat">3<\/div>/);
  assert.equal((await req('/admin/population/1/relation',admin,{csrf:a,other:'2',kind:'enfant'})).status,303);
  assert.notEqual((await req('/admin/population/2/relation',admin,{csrf:a,other:'1',kind:'enfant'})).status,303);
@@ -130,4 +131,48 @@ test('Registre familial enrichi : séparation des familles, biographie, branches
  assert.equal(db.prepare('SELECT status FROM bk_family_submissions WHERE id=1').get().status,'approved');
  assert.equal((await post('/admin/familles/1/faits/1/archiver',{})).status,303);
  assert.equal((await req('/admin/familles/1/faits/1',admin)).status,404);
+});
+
+test('Codes courts : ancien code compatible, collision évitée, renouvellement et révocation',async(t)=>{
+ const {createHmac}=await import('node:crypto');
+ db.prepare('DELETE FROM bk_rate').run();
+ const hash=code=>createHmac('sha256',env.CODE_PEPPER).update(code.toLowerCase()).digest('hex');
+ const legacy='0123456789abcdef0123456789abcdef';
+ // Reserve a known code in a different member and simulate a random collision.
+ db.prepare('UPDATE bk_members SET code_hash=? WHERE id=2').run(hash('123BK4567'));
+ db.prepare('UPDATE bk_members SET code_hash=? WHERE id=3').run(hash(legacy));
+ let old=await req('/login','',{mode:'population',head:'Chef Test',code:legacy});
+ assert.equal(old.status,303);
+ const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
+ const a=await csrf('/admin/dashboard',admin);
+ const original=crypto.getRandomValues.bind(crypto);
+ let candidates=[1234567,4582600];
+ const randomMock=t.mock.method(crypto,'getRandomValues',a=>{
+  if(a instanceof Uint32Array&&a.length===1&&candidates.length){a[0]=candidates.shift();return a}
+  return original(a);
+ });
+ const renewed=await req('/admin/population/3/code',admin,{csrf:a});
+ randomMock.mock.restore();
+ assert.equal(renewed.status,200);
+ assert.match(await renewed.text(),/<h2>458BK2600<\/h2>/);
+ assert.equal(candidates.length,0);
+ assert.equal(db.prepare('SELECT code_hash FROM bk_members WHERE id=3').get().code_hash,hash('458BK2600'));
+ assert.equal((await req('/population/dashboard',ck(old))).status,401);
+ assert.equal((await req('/login','',{mode:'population',head:'Chef Test',code:legacy})).status,401);
+ assert.equal((await req('/login','',{mode:'population',head:'Chef Test',code:'458bk2600'})).status,303);
+ assert.equal((await req('/login','',{mode:'population',head:'Autre chef',code:'458BK2600'})).status,401);
+ // Rotate a second time, then force a retry of a previously retired short code.
+ candidates=[8641357];
+ const rotate=t.mock.method(crypto,'getRandomValues',a=>{if(a instanceof Uint32Array&&candidates.length){a[0]=candidates.shift();return a}return original(a)});
+ assert.match(await (await req('/admin/population/3/code',admin,{csrf:a})).text(),/<h2>864BK1357<\/h2>/);
+ rotate.mock.restore();
+ candidates=[4582600,7654321];
+ const reuse=t.mock.method(crypto,'getRandomValues',a=>{if(a instanceof Uint32Array&&candidates.length){a[0]=candidates.shift();return a}return original(a)});
+ assert.match(await (await req('/admin/population/3/code',admin,{csrf:a})).text(),/<h2>765BK4321<\/h2>/);
+ reuse.mock.restore();
+ assert.equal(candidates.length,0);
+ // Rate limits apply by normalized family name as well as across one IP.
+ const familyKey='login:family:'+createHmac('sha256',env.CODE_PEPPER).update('chef test').digest('hex');
+ db.prepare('INSERT OR REPLACE INTO bk_rate VALUES(?,?,?)').run(familyKey,Math.floor(Date.now()/900000),50);
+ assert.equal((await req('/login','',{mode:'population',head:'CHEF TEST',code:'765BK4321'})).status,429);
 });

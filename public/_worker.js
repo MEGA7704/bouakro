@@ -7,6 +7,14 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const cash=v=>Number(v||0).toLocaleString('fr-FR')+' F CFA';
 const ref=id=>'BK-M-'+String(id).padStart(6,'0');
 const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),v=>v.toString(16).padStart(2,'0')).join('');
+// Seven uniformly random decimal digits, with BK as a readable separator.
+// Keep the longer random() generator for sessions, CSRF tokens and storage IDs.
+function randomMemberCode(){
+ const value=new Uint32Array(1), limit=4290000000;
+ do{crypto.getRandomValues(value)}while(value[0]>=limit);
+ const digits=String(value[0]%10000000).padStart(7,'0');
+ return digits.slice(0,3)+'BK'+digits.slice(3);
+}
 const enc=new TextEncoder();
 async function digest(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s))),v=>v.toString(16).padStart(2,'0')).join('')}
 async function hmac(s,key){const k=await crypto.subtle.importKey('raw',enc.encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',k,enc.encode(s))),v=>v.toString(16).padStart(2,'0')).join('')}
@@ -74,7 +82,7 @@ function landing(admin,loginCsrf,description,mfaEnabled){
  '<div class="landing"><section class="hero" aria-labelledby="welcome-title"><div class="hero-content"><p class="eyebrow">PORTAIL INSTITUTIONNEL DU VILLAGE</p><span class="hero-rule"></span><h1 id="welcome-title">Bienvenue à <strong>Bouakro.</strong></h1><p class="hero-tagline">Notre village, notre histoire, notre avenir.</p><p class="hero-description">'+esc(description)+'</p><div class="actions">'+link('/histoire','Découvrir notre village →','btn hero-primary')+link('/projets','Nos projets','btn hero-secondary')+'</div><div class="hero-values"><span>UNITÉ</span><span>TRANSMISSION</span><span>DÉVELOPPEMENT</span></div></div>'+
  '<figure class="chief-portrait"><div class="chief-image"><img src="/chef-bouakro.jpg" alt="Portrait du chef du village de Bouakro" width="626" height="748"></div><figcaption><span class="chief-role">CHEFFERIE TRADITIONNELLE</span><strong>KOUAKOU AMANI DENIS</strong><span>Chef du village de Bouakro</span></figcaption></figure></section>'+
  '<section class="login" aria-labelledby="login-title"><div class="login-emblem" aria-hidden="true">B</div><p class="eyebrow">PORTAIL PRIVÉ & SÉCURISÉ</p><h2 id="login-title">Accédez à votre espace</h2><p class="muted">Connectez-vous pour consulter vos informations et les services du village.</p><div class="tabs">'+link('/','Population',admin?'':'active')+link('/?connexion=admin','Super Administrateur',admin?'active':'')+'</div>'+
- '<form method="post" action="/login"><input type="hidden" name="login_csrf" value="'+esc(loginCsrf)+'"><input type="hidden" name="mode" value="'+(admin?'admin':'population')+'">'+(admin?'<label for="admin-email">Adresse électronique<input id="admin-email" name="email" type="email" autocomplete="username" required></label><div class="password-field"><label for="admin-password">Mot de passe</label><div class="password-wrap"><input id="admin-password" name="password" type="password" autocomplete="current-password" required><button type="button" class="password-toggle" data-password-toggle="admin-password" aria-pressed="false">Afficher</button></div></div>'+(mfaEnabled?'<label for="admin-otp">Code de double authentification<input id="admin-otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="6 chiffres"></label><p class="mfa-note">Saisissez le code temporaire de votre application d’authentification.</p>':'')+'<div class="login-options"><label class="remember"><input type="checkbox" class="check" name="remember" value="1"> Se souvenir de moi</label>'+link('/recuperation-admin','Mot de passe oublié ?')+'</div>':'<label for="family-head">Nom et prénoms du chef de famille<input id="family-head" name="head" type="text" autocomplete="username" required></label><label for="member-code">Code d’identification unique et confidentiel du membre<input id="member-code" name="code" type="password" autocomplete="current-password" required></label>')+'<button class="login-submit">'+(admin?'Se connecter':'Accéder à mon espace')+' <span aria-hidden="true">→</span></button></form><div class="login-help">'+(admin?'<strong>Connexion réservée à la gestion administrative.</strong>':'<p>'+link('/recuperation-code','Code d’identification oublié ?','recovery-link')+'</p><p>Seuls les membres enregistrés par la chefferie peuvent accéder à leur espace.</p>')+'</div><div class="login-secure"><span aria-hidden="true">✓</span> Vos informations personnelles sont protégées.</div></section></div>'+
+ '<form method="post" action="/login"><input type="hidden" name="login_csrf" value="'+esc(loginCsrf)+'"><input type="hidden" name="mode" value="'+(admin?'admin':'population')+'">'+(admin?'<label for="admin-email">Adresse électronique<input id="admin-email" name="email" type="email" autocomplete="username" required></label><div class="password-field"><label for="admin-password">Mot de passe</label><div class="password-wrap"><input id="admin-password" name="password" type="password" autocomplete="current-password" required><button type="button" class="password-toggle" data-password-toggle="admin-password" aria-pressed="false">Afficher</button></div></div>'+(mfaEnabled?'<label for="admin-otp">Code de double authentification<input id="admin-otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="6 chiffres"></label><p class="mfa-note">Saisissez le code temporaire de votre application d’authentification.</p>':'')+'<div class="login-options"><label class="remember"><input type="checkbox" class="check" name="remember" value="1"> Se souvenir de moi</label>'+link('/recuperation-admin','Mot de passe oublié ?')+'</div>':'<label for="family-head">Nom et prénoms du chef de famille<input id="family-head" name="head" type="text" autocomplete="username" required></label><label for="member-code">Code d’identification unique et confidentiel du membre<input id="member-code" name="code" type="password" autocomplete="current-password" placeholder="Ex. 458BK2600" autocapitalize="characters" spellcheck="false" required></label>')+'<button class="login-submit">'+(admin?'Se connecter':'Accéder à mon espace')+' <span aria-hidden="true">→</span></button></form><div class="login-help">'+(admin?'<strong>Connexion réservée à la gestion administrative.</strong>':'<p>'+link('/recuperation-code','Code d’identification oublié ?','recovery-link')+'</p><p>Seuls les membres enregistrés par la chefferie peuvent accéder à leur espace.</p>')+'</div><div class="login-secure"><span aria-hidden="true">✓</span> Vos informations personnelles sont protégées.</div></section></div>'+
  '<section class="home-services"><div class="section-heading"><div><p class="eyebrow">DÉCOUVREZ BOUAKRO</p><h2>Un village, des services, un avenir commun.</h2></div><p>Les rubriques publiques du village, accessibles à tous.</p></div><div class="services-grid">'+links.map(([n,url,label,desc])=>'<a class="service-card" href="'+url+'"><span class="service-number">'+n+'</span><h3>'+label+'</h3><p>'+desc+'</p><span class="service-link">Consulter →</span></a>').join('')+'</div></section>'+
  '<section class="chief-section"><img src="/chef-tenue-traditionnelle.jpg" alt="Le chef du village en tenue traditionnelle" width="570" height="867" loading="lazy"><div><p class="eyebrow">PATRIMOINE & IDENTITÉ</p><h2>La chefferie au service de la communauté.</h2><p>BOUAKRO DIGITAL est un espace de conservation de la mémoire familiale et villageoise, de transmission de notre patrimoine et de suivi des initiatives collectives.</p>'+link('/courriers','Consulter les communiqués de la chefferie →','btn secondary')+'</div></section></main>'+
  '<footer class="home-footer"><div>'+brand+'<p>Portail du village de Bouakro · Commune de Diabo, Côte d’Ivoire</p></div><div>'+link('/histoire','Histoire')+link('/projets','Projets')+link('/','Mon espace')+'<small>© BOUAKRO DIGITAL</small></div></footer>';
@@ -87,6 +95,21 @@ export default {async fetch(req,env){
  if(['/style.css','/app.js','/village.svg','/chef-bouakro.jpg','/chef-tenue-traditionnelle.jpg'].includes(path))return env.ASSETS.fetch(req);
  const db=env.city_d1;
  const sql=(q,...args)=>{const statement=db.prepare(q);return args.length?statement.bind(...args):statement}, all=async(q,...args)=>(await sql(q,...args).all()).results, one=(q,...args)=>sql(q,...args).first(), run=(q,...args)=>sql(q,...args).run();
+ // D1 enforces UNIQUE(code_hash); retry a collision, including concurrent inserts.
+ const issueMemberCode=async save=>{
+  assert(env.CODE_PEPPER?.length>=32,'Configurez CODE_PEPPER',503);
+  for(let i=0;i<64;i++){
+   const code=randomMemberCode(),hash=await hmac(code.toLowerCase(),env.CODE_PEPPER);
+   if(await one('SELECT id FROM bk_members WHERE code_hash=?',hash))continue;
+   // Reserve each new code permanently, so a renewed code is never reassigned.
+   const reservation=await run("INSERT OR IGNORE INTO bk_settings(key,value) VALUES(?,?)",'bk:member-code:'+hash,'used');
+   if(reservation.meta.changes!==1)continue;
+   try{return {code,result:await save(hash)}}catch(e){
+    if(!/UNIQUE constraint failed:\s*bk_members\.code_hash/i.test(String(e?.message||e)))throw e;
+   }
+  }
+  throw new Err('Impossible de générer un code unique. Réessayez.',503);
+ };
  const audit=(s,action,d)=>run('INSERT INTO bk_audit(actor,action,detail) VALUES(?,?,?)',s.role==='admin'?'admin':ref(s.member_id),action,String(d));
  let s=null;
  try{
@@ -127,8 +150,15 @@ export default {async fetch(req,env){
    }
    role='admin';
   }else{
-   const code=pick(f,'code').toLowerCase(),m=await one('SELECT m.id,f.head FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.code_hash=? AND m.archived=0 AND f.archived=0',await hmac(code,env.CODE_PEPPER));
-   assert(m&&norm(m.head)===norm(f.get('head')),'Identifiants incorrects',401);mid=m.id;
+   const code=pick(f,'code').toLowerCase(),familyHead=norm(pick(f,'head'));
+   assert(familyHead&&/^(?:[a-f0-9]{32}|[0-9]{3}bk[0-9]{4})$/.test(code),'Identifiants incorrects',401);
+   // Aggregate limit by normalized family head, even across distinct IPs.
+   const familyKey='login:family:'+await hmac(familyHead,env.CODE_PEPPER);
+   await run('INSERT INTO bk_rate VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN window=excluded.window THEN attempts+1 ELSE 1 END,window=excluded.window',familyKey,t);
+   const familyRate=await one('SELECT attempts FROM bk_rate WHERE key=?',familyKey);
+   assert(familyRate.attempts<=50,'Trop de tentatives. Réessayez dans 15 minutes.',429);
+   const m=await one('SELECT m.id,f.head FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.code_hash=? AND m.archived=0 AND f.archived=0',await hmac(code,env.CODE_PEPPER));
+   assert(m&&norm(m.head)===familyHead,'Identifiants incorrects',401);mid=m.id;
   }
   const remember=role==='admin'&&chk(f,'remember')===1,ttl=remember?7*86400:8*3600;
   const csrfToken=role==='admin'?(await adminSessionPrefix(env))+random():random();
@@ -386,9 +416,7 @@ export default {async fetch(req,env){
     const values=keys.map(k=>pick(f,k));
     const cols=['family_id',...keys,'consent'],vals=[Number(f.get('family_id')),...values,chk(f,'consent')];
     if(id==='nouveau'){
-     assert(env.CODE_PEPPER?.length>=32,'Configurez CODE_PEPPER',503);
-     const code=random().slice(0,32);
-     const r=await run('INSERT INTO bk_members('+cols.join(',')+',code_hash) VALUES('+cols.concat('code_hash').map(()=>'?').join(',')+')',...vals,await hmac(code,env.CODE_PEPPER));
+     const {code,result:r}=await issueMemberCode(hash=>run('INSERT INTO bk_members('+cols.join(',')+',code_hash) VALUES('+cols.concat('code_hash').map(()=>'?').join(',')+')',...vals,hash));
      await audit(s,'Création membre',r.meta.last_row_id);
      return render('Code confidentiel',head('Membre créé')+card('<div class="alert">Remettez ce code uniquement au membre. Il ne sera plus affiché.</div><h2>'+esc(code)+'</h2>'+btn(base+'/population/'+r.meta.last_row_id,'Ouvrir la fiche')));
     }
@@ -410,7 +438,7 @@ export default {async fetch(req,env){
   if(f){
    assert(admin,'Lecture seule',403);
    if(sub==='code'){
-    const code=random().slice(0,32);await db.batch([sql('UPDATE bk_members SET code_hash=? WHERE id=?',await hmac(code,env.CODE_PEPPER),id),sql('DELETE FROM bk_sessions WHERE member_id=?',id)]);
+    const {code}=await issueMemberCode(hash=>db.batch([sql('UPDATE bk_members SET code_hash=? WHERE id=?',hash,id),sql('DELETE FROM bk_sessions WHERE member_id=?',id)]));
     await audit(s,'Renouvellement code',id);return render('Code confidentiel',head('Nouveau code')+card('<h2>'+esc(code)+'</h2><p>À remettre au membre uniquement.</p>'+btn(memberPath,'Retour')));
    }
    if(sub==='relation'){
