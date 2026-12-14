@@ -257,3 +257,54 @@ body{min-width:0}
 @media(max-width:570px){.member-hero{gap:16px}.member-hero-main{gap:12px;flex-basis:100%}.member-hero-avatar{flex-basis:70px;width:70px;height:70px;border-radius:12px}.member-initial{font-size:30px}.member-hero-name h2{font-size:19px}.member-details{gap:7px}.member-details>div{padding:10px}.member-details dd{font-size:13px}.member-narratives,.member-account-grid,.member-relation-fields{grid-template-columns:1fr}.member-section-head{align-items:flex-start}.member-section-actions{width:100%}.member-section-actions .btn{flex:1}.member-relation-form button{width:100%}.member-photo-grid{grid-template-columns:1fr}.member-upload{padding:12px}.member-jump{gap:5px;padding:9px}.member-jump a{font-size:11px;padding:7px}}
 @media(max-width:350px){.member-details{grid-template-columns:1fr}}
 @media print{.member-hero{background:white;color:var(--ink);border:1px solid var(--line);padding:15px;break-inside:avoid}.member-hero-name h2,.member-hero-name>p:not(.eyebrow){color:var(--ink)}.member-hero-name .eyebrow{color:var(--green)}.member-hero-stats,.member-jump,.member-section-actions,.member-inline-form,.member-upload,.member-row-action,#compte,.member-photo-meta .btn{display:none!important}.member-section{padding:13px;margin:0 0 12px;box-shadow:none}.member-details>div,.member-narratives article,.member-photo{break-inside:avoid}.member-photo-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* V1.3.4 — relatives, grouped and aligned on individual profiles */
+.relation-group{margin:18px 0 24px}
+.relation-group h3{display:flex;align-items:center;gap:10px;margin:0 0 9px}
+.relation-group td{vertical-align:top;overflow-wrap:anywhere}
+.relation-group td:last-child{white-space:normal}
+.member-relation-form .relation-editor{width:100%;flex-basis:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+.relation-editor input,.relation-editor select,.relation-editor textarea{width:100%;min-width:0}
+.relation-editor textarea{min-height:85px}
+@media(max-width:570px){.member-relation-form .relation-editor{grid-template-columns:minmax(0,1fr)}}
+
+/* V1.3.5 — fiche famille : mise en page institutionnelle et responsive. */
+.family-sheet{width:100%;min-width:0}
+.family-sheet-banner{display:flex;align-items:center;justify-content:space-between;gap:22px;flex-wrap:wrap;background:linear-gradient(115deg,#123e2e,#205842);color:#fff;border:1px solid #194d3a;border-radius:14px;padding:clamp(20px,2.6vw,32px);margin-bottom:18px}
+.family-sheet-identity{display:flex;align-items:center;gap:17px;flex:1 1 270px;min-width:0}
+.family-sheet-identity>div{min-width:0;overflow-wrap:anywhere}
+.family-sheet-mark{display:grid;place-items:center;width:65px;height:65px;flex:0 0 65px;border:1px solid #e2cb98;border-radius:13px;background:#e3ca96;color:#173e2e;font-size:31px;font-family:Georgia,serif;font-weight:700}
+.family-sheet-banner .eyebrow{color:#e1c78f;margin:0 0 4px;font-size:10px}
+.family-sheet-banner h2{font-size:clamp(21px,2.6vw,29px);line-height:1.25;margin:0 0 5px;color:#fff}
+.family-sheet-identity p:last-child{color:#dcebe0;font-size:13px;margin:0}
+.family-sheet-counter{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:145px;padding:12px 20px;background:#ffffff14;border:1px solid #ffffff42;border-radius:10px;text-align:center}
+.family-sheet-counter strong{font-size:28px;line-height:1.2;color:white}
+.family-sheet-counter span{font-size:12px;color:#dcebe0;margin-top:3px}
+.family-editor{padding:0;overflow:hidden;box-shadow:0 3px 13px #163b2b08}
+.family-editor .record-section{padding:clamp(18px,2.5vw,28px)}
+.family-editor .record-section-head{margin-bottom:18px}
+.family-editor .record-section-head p{line-height:1.6;text-align:justify}
+.family-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 22px}
+.family-editor label{margin:0;min-width:0;color:var(--dark);font-weight:650}
+.family-editor input:not([type=hidden]){height:46px;margin-top:7px}
+.family-editor textarea{min-height:180px;line-height:1.75;resize:vertical;text-align:justify;width:100%;padding:14px;margin-top:7px}
+.family-field-help{font-size:12px;display:block;margin-top:7px}
+.family-form-footer .actions>*{min-height:42px}
+.family-members{padding:clamp(18px,2.5vw,28px)}
+.family-members-head{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;padding-bottom:15px;margin-bottom:15px;border-bottom:1px solid var(--line)}
+.family-members-head h2{display:flex;align-items:center;gap:10px;font-size:21px;margin:0 0 4px;line-height:1.3}
+.family-members-head p{margin:0;font-size:13px}
+.family-members-head .btn{font-size:13px;padding:9px 13px}
+.family-members .tablewrap{border:1px solid var(--line);border-radius:9px}
+.family-members table th,.family-members table td{padding:12px 14px}
+.family-members table td:first-child{width:22%}
+.family-matricule{font-variant-numeric:tabular-nums;color:#526b5c;font-size:13px}
+.family-members tbody tr:nth-child(even){background:#f8faf7}
+.family-empty{display:flex;align-items:center;gap:15px;padding:19px;background:#f7faf7;border:1px dashed #c4d5c7;border-radius:10px}
+.family-empty-icon{display:grid;place-items:center;width:43px;height:43px;flex:0 0 43px;border-radius:50%;background:#e4eee6;font-size:20px;color:var(--green);font-weight:750}
+.family-empty h3{margin:0 0 4px;font-size:15px}
+.family-empty p{margin:0;color:var(--muted);font-size:13px;line-height:1.6;text-align:justify}
+.family-print-summary{display:none}
+@media(max-width:600px){.family-form-grid{grid-template-columns:minmax(0,1fr);gap:14px}.family-sheet-banner{gap:15px}.family-sheet-mark{width:50px;height:50px;flex-basis:50px;font-size:25px}.family-sheet-counter{min-width:0;flex:1;align-items:center;flex-direction:row;gap:9px;padding:10px}.family-sheet-counter strong{font-size:23px}.family-sheet-counter span{margin:0}.family-editor textarea{min-height:160px}.family-form-footer .actions{width:100%;margin:0}.family-form-footer .actions>*{flex:1}.family-members-head .actions{width:100%}.family-members-head .actions>*{flex:1}.family-members table{min-width:480px}}
+@media print{.family-sheet-banner{color:var(--ink);background:white;border:1px solid var(--line);padding:16px;break-inside:avoid}.family-sheet-banner h2,.family-sheet-banner .eyebrow,.family-sheet-identity p:last-child,.family-sheet-counter strong,.family-sheet-counter span{color:var(--ink)}.family-editor{display:none!important}.family-print-summary{display:block;margin:18px 0}.family-print-summary h2{font-size:19px}.family-print-summary dl{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:20px}.family-print-summary p{line-height:1.7;text-align:justify}.family-members{padding:0;break-inside:auto}.family-members tr{break-inside:avoid}.family-members table{min-width:0}.family-members-head{break-after:avoid}}
+@media print{.family-sheet.is-new .family-editor{display:block!important;border:1px solid var(--line);box-shadow:none;break-inside:auto}.family-sheet.is-new .record-section{break-inside:avoid}.family-sheet.is-new .family-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.family-sheet.is-new .family-field-help{display:none}}

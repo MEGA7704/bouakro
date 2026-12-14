@@ -134,3 +134,29 @@ Limites de cette version : livre familial simplifié (impression navigateur, pas
 - Le Super Administrateur peut consulter et télécharger tous les fichiers de la fiche via leurs liens sécurisés. Les PDF et images s'ouvrent directement ; un DOCX s'ouvre dans un logiciel compatible après téléchargement. Les liens ne sont pas publics.
 - Les photos sont privées par défaut. L'option de partage familial concerne uniquement les images et ne donne accès qu'aux comptes déjà autorisés selon les règles existantes. Aucun bouton de téléchargement n'est proposé à la population et le lien de téléchargement explicite est refusé côté serveur. Comme auparavant, un navigateur ne peut empêcher totalement les captures d'écran ou la sauvegarde d'une image affichée.
 - Les fichiers existants, les profils, les dossiers, les codes courts, les abonnements, D1, KV, R2 et Wave sont conservés. Aucune migration SQL supplémentaire pour les installations V1.3 déjà initialisées. Redéployer le ZIP dans le dépôt Pages existant.
+
+## V1.3.4 — Relations familiales enrichies
+
+### Mise à jour impérative de D1, sans effacement
+1. Sauvegarder la base existante city_d1. Si V1.3 n'est pas encore installée, appliquer d'abord migrations/0002_familles.sql.
+2. Dans Cloudflare > Stockage et bases de données > D1 > city_d1 > Console, copier puis exécuter le contenu de migrations/0003_relations_familiales.sql. Ce script peut être exécuté à nouveau : il crée seulement trois nouvelles tables et un index, sans modifier les anciennes relations.
+3. Remplacer les fichiers du dépôt GitHub par ceux de cette archive et redéployer Cloudflare Pages (framework : Aucun ; répertoire de sortie : public ; pas de commande de compilation).
+4. Conserver les identifiants, bindings et secrets existants (city_d1, city_kv, bouakromedia), les médias et les données financières. Ne pas recréer la base.
+
+### Gestion des relations
+- Super Administrateur > Population > fiche individuelle > Relations familiales. Sélectionner une catégorie, rechercher le membre par nom, famille ou matricule public BK-M-…, puis choisir le type. Le type désigne la personne sélectionnée par rapport au membre dont la fiche est ouverte. Les libellés sont adaptés au sexe renseigné sur la fiche ; si inconnu, un libellé neutre est utilisé.
+- Huit catégories : filiation directe, fratrie, parenté collatérale, relations conjugales, alliance, adoption/tutelle, parenté coutumière et autres. Plusieurs relations sont possibles. Le formulaire accepte aussi la nature biologique, légale, coutumière ou sociale, la date facultative, des observations et une pièce justificative déjà importée sur la fiche.
+- Le lien inverse est affiché automatiquement sur l'autre fiche, sans double saisie ; retirer une relation enregistrée la retire des deux fiches. Les liens réciproques identiques et les auto-relations sont refusés. La filiation directe conserve sa protection D1 contre les cycles.
+- Les liens directs parent/enfant alimentent automatiquement les arbres d'ascendance et de descendance. Les époux et conjoints en cours sont affichés sur les arbres. Les liens d'adoption sont indiqués séparément, sans les assimiler à une filiation biologique. Les autres relations sont conservées dans les fiches.
+- Les grands-parents, arrière-grands-parents, petits-enfants, arrière-petits-enfants, fratries, oncles/tantes, neveux/nièces et cousins proches peuvent être déduits de la filiation déclarée ; les déductions sont signalées et ne constituent pas des enregistrements séparés. On ne déduit pas une demi-fratrie lorsqu'un seul parent est connu, ni une relation coutumière ou une alliance sans saisie explicite. La filiation ancienne peut être non précisée : les déductions ne constituent pas une preuve d'état civil.
+- Dans Paramètres > Types de relations, le Super Administrateur peut ajouter des types personnalisés avec leur libellé inverse.
+- Seuls les liens directs parent/enfant et conjoint/époux conservent le mécanisme de consultation familiale existant. Les liens additionnels, les déductions et les justificatifs n'élargissent pas les autorisations ; les déductions et notes sont réservées à l'administration. Les anciens liens restent valides.
+- Les relations historiques d'une personne décédée restent consultables tant que sa fiche n'est pas archivée. Les relations conjugales actuelles multiples restent possibles. Les codes de connexion confidentiels ne sont pas utilisés pour rechercher un membre.
+- Les tests automatisés utilisent SQLite et des adaptateurs D1/KV/R2 simulés ; le déploiement Cloudflare réel n'a pas été effectué.
+
+## V1.3.5 — Présentation de la fiche famille
+- Nouveau formulaire de création et de modification : bandeau d'identité, compteur des membres, deux colonnes alignées pour l'identification et les coordonnées, histoire sur toute la largeur avec texte justifié, boutons regroupés et retour à la liste ou au tableau de bord.
+- Membres rattachés : compteur, tableau lisible (matricule, nom, sexe, statut), accès direct et ajout d'un membre pour une famille enregistrée. État vide explicite lors de la création.
+- Fiche enregistrée imprimable : informations et histoire intégrales sous forme de texte (sans champs de formulaire coupés). Après une modification, enregistrer les changements avant d'imprimer. Le formulaire de création reste imprimable pour une fiche non encore enregistrée.
+- Correction du chemin d'enregistrement des modifications : la fiche de modification envoie désormais le formulaire à son propre endpoint.
+- Aucun changement SQL supplémentaire si la migration 0003 de V1.3.4 est déjà appliquée. Conserver les données et les ressources existantes ; redéployer l'archive.

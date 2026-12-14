@@ -1,3 +1,80 @@
+// A link is stored once; the role of the related person and its inverse are
+// computed from its two endpoints. Only core filiation/conjoint links enter
+// the existing genealogy and authorization graph.
+const categories=['Filiation directe','Fratrie','Parenté collatérale','Relations conjugales','Parenté par alliance','Adoption et tutelle','Parenté coutumière','Autre'];
+// code, category, masculine/feminine/neutral labels, inverse code, symmetric
+const types=[];
+function pair(a,b,c,labelsA,labelsB){types.push({code:a,category:categories[c],labels:labelsA,inverse:b},{code:b,category:categories[c],labels:labelsB,inverse:a});}
+function same(a,c,labels){types.push({code:a,category:categories[c],labels,inverse:a});}
+pair('parent','enfant',0,['Père','Mère','Parent'],['Fils','Fille','Enfant']);
+pair('grand_parent','petit_enfant',0,['Grand-père','Grand-mère','Grand-parent'],['Petit-fils','Petite-fille','Petit-enfant']);
+pair('grand_parent_paternel','petit_enfant_paternel',0,['Grand-père paternel','Grand-mère paternelle','Grand-parent paternel'],['Petit-fils (lignée paternelle)','Petite-fille (lignée paternelle)','Petit-enfant (lignée paternelle)']);
+pair('grand_parent_maternel','petit_enfant_maternel',0,['Grand-père maternel','Grand-mère maternelle','Grand-parent maternel'],['Petit-fils (lignée maternelle)','Petite-fille (lignée maternelle)','Petit-enfant (lignée maternelle)']);
+pair('arriere_grand_parent','arriere_petit_enfant',0,['Arrière-grand-père','Arrière-grand-mère','Arrière-grand-parent'],['Arrière-petit-fils','Arrière-petite-fille','Arrière-petit-enfant']);
+pair('aieul','descendant',0,['Aïeul','Aïeule','Ancêtre'],['Descendant','Descendante','Descendance']);
+same('fratrie',1,['Frère','Sœur','Frère / sœur']);
+pair('aine','cadet',1,['Frère aîné','Sœur aînée','Aîné(e)'],['Frère cadet','Sœur cadette','Cadet(te)']);
+same('demi_paternel',1,['Demi-frère paternel','Demi-sœur paternelle','Demi-fratrie paternelle']);
+same('demi_maternel',1,['Demi-frère maternel','Demi-sœur maternelle','Demi-fratrie maternelle']);
+same('jumeau',1,['Frère jumeau','Sœur jumelle','Jumeau / jumelle']);
+same('fratrie_adoptive',1,['Frère adoptif','Sœur adoptive','Fratrie adoptive']);
+pair('oncle','neveu',2,['Oncle','Tante','Oncle / tante'],['Neveu','Nièce','Neveu / nièce']);
+pair('oncle_paternel','neveu_paternel',2,['Oncle paternel','Tante paternelle','Oncle / tante paternelle'],['Neveu','Nièce','Neveu / nièce']);
+pair('oncle_maternel','neveu_maternel',2,['Oncle maternel','Tante maternelle','Oncle / tante maternelle'],['Neveu','Nièce','Neveu / nièce']);
+pair('grand_oncle','petit_neveu',2,['Grand-oncle','Grand-tante','Grand-oncle / grand-tante'],['Petit-neveu','Petite-nièce','Petit-neveu / petite-nièce']);
+same('cousin',2,['Cousin germain','Cousine germaine','Cousin / cousine germaine']);
+same('cousin_germain_issu',2,['Cousin issu de germain','Cousine issue de germain','Cousinage issu de germain']);
+same('cousin_eloigne',2,['Cousin éloigné','Cousine éloignée','Cousinage éloigné']);
+same('conjoint',3,['Conjoint','Conjointe','Conjoint(e)']);
+same('epoux',3,['Époux','Épouse','Époux / épouse']);
+same('fiance',3,['Fiancé','Fiancée','Fiancé(e)']);
+same('concubin',3,['Concubin','Concubine','Concubin(e)']);
+same('ex_epoux',3,['Ex-époux','Ex-épouse','Ex-époux / ex-épouse']);
+same('ex_conjoint',3,['Ex-conjoint','Ex-conjointe','Ex-conjoint(e)']);
+pair('veuf','conjoint_decede',3,['Veuf','Veuve','Conjoint survivant'],['Conjoint décédé','Conjointe décédée','Conjoint(e) décédé(e)']);
+same('coepouse',3,['Coépouse','Coépouse','Coépouse']);
+pair('beau_parent_alliance','gendre_bru',4,['Beau-père (parent du conjoint)','Belle-mère (parent du conjoint)','Parent du conjoint'],['Gendre','Bru','Gendre / bru']);
+pair('beau_parent_recompose','beau_enfant',4,['Beau-père (conjoint du parent)','Belle-mère (conjointe du parent)','Conjoint du parent'],['Beau-fils (enfant du conjoint)','Belle-fille (enfant du conjoint)','Enfant du conjoint']);
+same('beau_frere',4,['Beau-frère','Belle-sœur','Beau-frère / belle-sœur']);
+pair('oncle_alliance','neveu_alliance',4,['Oncle par alliance','Tante par alliance','Oncle / tante par alliance'],['Neveu par alliance','Nièce par alliance','Neveu / nièce par alliance']);
+same('cousin_alliance',4,['Cousin par alliance','Cousine par alliance','Cousinage par alliance']);
+pair('parent_adoptif','enfant_adoptif',5,['Père adoptif','Mère adoptive','Parent adoptif'],['Fils adoptif','Fille adoptive','Enfant adoptif']);
+pair('parent_accueil','enfant_accueil',5,['Père d’accueil','Mère d’accueil','Parent d’accueil'],['Fils accueilli','Fille accueillie','Enfant accueilli']);
+pair('tuteur','pupille',5,['Tuteur légal','Tutrice légale','Tuteur / tutrice'],['Pupille','Pupille','Pupille']);
+pair('parrain','filleul',5,['Parrain','Marraine','Parrain / marraine'],['Filleul','Filleule','Filleul(e)']);
+pair('ancetre_commun','descendant_commun',6,['Ancêtre commun','Ancêtre commune','Ancêtre commun'],['Descendant','Descendante','Descendant(e)']);
+for(const [code,labels] of [['fondateur',['Fondateur de famille','Fondatrice de famille','Fondateur / fondatrice']],['patriarche',['Patriarche','Matriarche','Patriarche / matriarche']],['chef_famille',['Chef de famille','Cheffe de famille','Responsable de famille']],['chef_lignage',['Chef de lignage','Cheffe de lignage','Responsable de lignage']],['chef_clan',['Chef de clan','Cheffe de clan','Responsable de clan']]])pair(code,'membre_'+code,6,labels,['Membre de la famille','Membre de la famille','Membre de la famille']);
+same('parent_coutumier',6,['Parent coutumier','Parente coutumière','Parenté coutumière']);
+same('lignage',6,['Parent de même lignage','Parente de même lignage','Même lignage']);
+same('clan',6,['Parent de même clan','Parente de même clan','Même clan']);
+same('plaisanterie',6,['Parenté à plaisanterie','Parenté à plaisanterie','Parenté à plaisanterie']);
+pair('heritier','predecesseur',6,['Héritier coutumier','Héritière coutumière','Héritier coutumier'],['Prédécesseur coutumier','Prédécesseure coutumière','Prédécesseur coutumier']);
+same('autre',7,['Autre relation','Autre relation','Autre relation']);
+const baseTypes=types;
+const natureOptions=[['','Non précisée'],['biologique','Biologique'],['legale','Légale'],['coutumiere','Coutumière'],['sociale','Sociale']];
+function sexIndex(sex){const s=String(sex||'').trim().toLowerCase();return ['m','masculin','homme','male','h'].includes(s)?0:['f','feminin','féminin','femme','female'].includes(s)?1:2;}
+function labelFor(t,sex){return t?.labels[sexIndex(sex)]||'Relation familiale';}
+function optionLabel(t){return [...new Set(t.labels)].slice(0,2).join(' / ');}
+function canonicalLink(member,other,t){return t.code===t.inverse?(member<other?[member,other,t.code]:[other,member,t.code]):t.code<t.inverse?[member,other,t.code]:[other,member,t.inverse];}
+// Derive only relationships supported by explicit parent edges; a shared
+// parent alone is not proof of full/half sibling status.
+function inferRelations(id,edges,people){
+ const parents=new Map(),children=new Map(), result=new Map();
+ const add=(map,k,v)=>{if(!map.has(k))map.set(k,new Set());map.get(k).add(v)};
+ for(const e of edges){add(parents,e.child,e.parent);add(children,e.parent,e.child);}
+ const p=i=>[...(parents.get(i)||[])],c=i=>[...(children.get(i)||[])];
+ const siblings=i=>[...new Set(p(i).flatMap(x=>c(x)))].filter(x=>x!==i);
+ const set=(other,code)=>{if(other!==id&&people.has(other)&&!result.has(other))result.set(other,{other,code,...people.get(other)});};
+ for(const parent of p(id)){
+  for(const grand of p(parent)){const sx=sexIndex(people.get(parent)?.sex);set(grand,sx===0?'grand_parent_paternel':sx===1?'grand_parent_maternel':'grand_parent');for(const g of p(grand))set(g,'arriere_grand_parent');}
+  for(const u of siblings(parent)){const sx=sexIndex(people.get(parent)?.sex);set(u,sx===0?'oncle_paternel':sx===1?'oncle_maternel':'oncle');for(const cousin of c(u))set(cousin,'cousin');}
+ }
+ for(const child of c(id)){for(const gc of c(child)){set(gc,'petit_enfant');for(const ggc of c(gc))set(ggc,'arriere_petit_enfant');}}
+ for(const sib of siblings(id)){set(sib,'fratrie');for(const child of c(sib))set(child,'neveu');}
+ for(const direct of [...p(id),...c(id)])result.delete(direct);
+ return [...result.values()];
+}
+
 const modules={
  chefferie:['Chefferie','Fonction, mandat ou décision'], quartiers:['Quartiers','Quartier ou habitation'], menages:['Ménages','Ménage'], foncier:['Foncier et patrimoine','Parcelle ou dossier'], infrastructures:['Infrastructures','Équipement ou entretien'], economie:['Économie','Activité ou entreprise'], education:['Éducation et emploi','Formation ou emploi'], solidarite:['Solidarité','Action sociale'], associations:['Associations','Organisation'], projets:['Projets de développement','Projet'], evenements:['Événements','Cérémonie ou réunion'], histoire:['Histoire et traditions','Archive historique'], faits:['Faits individuels','Fait marquant'], documents:['Documents et archives','Dossier administratif'], courriers:['Courriers et communiqués','Courrier'], demandes:['Demandes administratives','Demande'], tresorerie:['Trésorerie','Recette ou dépense']
 };
@@ -226,6 +303,10 @@ export default {async fetch(req,env){
  const admin=s.role==='admin', base='/'+s.role, mod=parts[1], id=parts[2], sub=parts[3], q=(u.searchParams.get('q')||'').slice(0,150);
  const render=(title,body)=>html(shell(s,title,body,path));
  const getMember=async i=>{const m=await one('SELECT m.*,f.name family,f.head FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.id=? AND m.archived=0',i);assert(m,'Membre introuvable',404);return m};
+ const relationTypes=async()=>{
+  const custom=await all('SELECT * FROM bk_relation_types ORDER BY label');
+  return [...baseTypes,...custom.flatMap(r=>[{code:r.code,category:'Autre',labels:[r.label,r.label,r.label],inverse:r.code+'_inverse'},{code:r.code+'_inverse',category:'Autre',labels:[r.inverse_label,r.inverse_label,r.inverse_label],inverse:r.code}])];
+ };
  const allowed=async i=>{
   if(admin)return true;
   if(!active(s))return false;
@@ -299,7 +380,7 @@ export default {async fetch(req,env){
    const tile=([l,n,k])=>'<a class="card dashboard-stat" href="'+root+'/membres'+(k?'?filtre='+k:'')+'"><div class="muted">'+l+'</div><div class="stat">'+n+'</div><small>Consulter →</small></a>';
    const legacy=await all("SELECT r.*,m.name FROM bk_records r JOIN bk_members m ON m.id=r.member_id WHERE m.family_id=? AND m.archived=0 AND r.archived=0 AND r.module IN ('faits','evenements') ORDER BY r.date DESC LIMIT 10",id);
    const photo=await all("SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_members p ON p.id=m.member_id WHERE (fm.family_id=? OR (fm.family_id IS NULL AND p.family_id=? AND p.archived=0)) AND coalesce(fm.archived,0)=0 AND m.mime LIKE 'image/%' ORDER BY m.created DESC LIMIT 6",id,id);
-   return wrap('Tableau de bord familial','<div class="cards">'+tiles.map(tile).join('')+'<a class="card dashboard-stat" href="'+root+'/branches"><div class="muted">Branches</div><div class="stat">'+branches.length+'</div></a><a class="card dashboard-stat" href="'+root+'/arbre"><div class="muted">Générations renseignées</div><div class="stat">'+generations.length+'</div></a></div>'+card('<h2>Présentation</h2>'+detail([['Quartier',fam.neighborhood],['Contact',fam.contact]])+'<p class="pre">'+esc(fam.history||'Histoire à documenter')+'</p>')+'<div class="grid">'+card('<h2>Anniversaires à venir</h2>'+table(['Membre','Jour / mois'],birthdays.map(m=>[memberLink(m.id),esc(m.birth.slice(5))])))+card('<h2>Événements à venir</h2>'+rowsEntries(entries.filter(r=>r.kind==='evenement'&&r.date>=new Date().toISOString().slice(0,10)).reverse().slice(0,5)))+'</div>'+card('<h2>Dernières inscriptions</h2>'+listMembers([...members].sort((a,b)=>b.id-a.id).slice(0,5)))+card('<h2>Dernières archives familiales</h2>'+rowsEntries(entries.slice(0,8))+table(['Date','Registre villageois existant'],legacy.map(r=>[esc(r.date),link(base+'/'+r.module+'/'+r.id,r.title)])))+card('<h2>Dernières photographies</h2><div class="grid gallery">'+photo.map(m=>'<a href="/media/'+esc(m.id)+'"><img src="/media/'+esc(m.id)+'" alt="'+esc(m.title)+'"></a>').join('')+'</div>'),btn(root+'/modifier','Modifier la famille')+print);
+   return wrap('Tableau de bord familial','<div class="cards">'+tiles.map(tile).join('')+'<a class="card dashboard-stat" href="'+root+'/branches"><div class="muted">Branches</div><div class="stat">'+branches.length+'</div></a><a class="card dashboard-stat" href="'+root+'/arbre"><div class="muted">Générations renseignées</div><div class="stat">'+generations.length+'</div></a></div>'+card('<h2>Présentation</h2>'+detail([['Quartier',fam.neighborhood],['Contact',fam.contact]])+'<p class="pre record-description">'+esc(fam.history||'Histoire à documenter')+'</p>')+'<div class="grid">'+card('<h2>Anniversaires à venir</h2>'+table(['Membre','Jour / mois'],birthdays.map(m=>[memberLink(m.id),esc(m.birth.slice(5))])))+card('<h2>Événements à venir</h2>'+rowsEntries(entries.filter(r=>r.kind==='evenement'&&r.date>=new Date().toISOString().slice(0,10)).reverse().slice(0,5)))+'</div>'+card('<h2>Dernières inscriptions</h2>'+listMembers([...members].sort((a,b)=>b.id-a.id).slice(0,5)))+card('<h2>Dernières archives familiales</h2>'+rowsEntries(entries.slice(0,8))+table(['Date','Registre villageois existant'],legacy.map(r=>[esc(r.date),link(base+'/'+r.module+'/'+r.id,r.title)])))+card('<h2>Dernières photographies</h2><div class="grid gallery">'+photo.map(m=>'<a href="/media/'+esc(m.id)+'"><img src="/media/'+esc(m.id)+'" alt="'+esc(m.title)+'"></a>').join('')+'</div>'),btn(root+'/modifier','Modifier la famille')+print);
   }
   if(section==='membres'){
    assert(!f,'Action invalide');const filter=u.searchParams.get('filtre')||'', branch=Number(u.searchParams.get('branche'))||0;
@@ -368,8 +449,10 @@ export default {async fetch(req,env){
    assert(!f,'Action invalide');const selected=Number(u.searchParams.get('membre'))||members[0]?.id;
    const current=members.find(m=>m.id===selected);assert(!selected||current,'Membre hors de la famille');
    const rs=await all("SELECT r.* FROM bk_relations r JOIN bk_members a ON a.id=r.parent JOIN bk_members b ON b.id=r.child WHERE a.family_id=? AND b.family_id=? AND a.archived=0 AND b.archived=0",id,id);
+   const adopt=await all("SELECT r.* FROM bk_family_links r JOIN bk_members a ON a.id=r.person_a JOIN bk_members b ON b.id=r.person_b WHERE a.family_id=? AND b.family_id=? AND a.archived=0 AND b.archived=0 AND r.type='enfant_adoptif'",id,id);
    let nodes=0;function tree(mid,up,depth,seen){if(depth>12||nodes++>500||seen.has(mid))return '';const m=members.find(m=>m.id===mid);if(!m)return '';const next=new Set(seen).add(mid);const other=rs.filter(r=>r.kind==='parent'&&(up?r.child===mid:r.parent===mid)).map(r=>up?r.parent:r.child);const spouse=rs.filter(r=>r.kind==='conjoint'&&(r.parent===mid||r.child===mid)).map(r=>memberLink(r.parent===mid?r.child:r.parent));
-    return '<li><details open><summary>'+memberLink(mid)+'</summary>'+(spouse.length?'<p>Conjoints : '+spouse.join(' · ')+'</p>':'')+(other.length?'<ul>'+other.map(x=>tree(x,up,depth+1,next)).join('')+'</ul>':'')+'</details></li>'}
+    const adoption=adopt.filter(r=>r.person_a===mid||r.person_b===mid).map(r=>{const related=r.person_a===mid?r.person_b:r.person_a;return esc(labelFor(baseTypes.find(t=>t.code===(r.person_a===mid?'enfant_adoptif':'parent_adoptif')),members.find(p=>p.id===related)?.sex))+' : '+memberLink(related)});
+    return '<li><details open><summary>'+memberLink(mid)+'</summary>'+(spouse.length?'<p>Conjoints : '+spouse.join(' · ')+'</p>':'')+(adoption.length?'<p>Adoption : '+adoption.join(' · ')+'</p>':'')+(other.length?'<ul>'+other.map(x=>tree(x,up,depth+1,next)).join('')+'</ul>':'')+'</details></li>'}
    return wrap('Arbre généalogique familial',card('<form method="get">'+select('Personne de référence','membre',memberOpts,selected)+'<button>Afficher</button></form>')+(current?card('<div class="actions"><button type="button" class="secondary" data-tree-zoom="-0.1">− Zoom</button><button type="button" class="secondary" data-tree-zoom="0.1">+ Zoom</button><button type="button" class="secondary" data-tree-expand>Tout déplier</button></div><h2>Ascendance de '+esc(current.name)+'</h2><div class="family-tree" data-tree><ul>'+tree(selected,true,0,new Set())+'</ul></div><h2>Descendance de '+esc(current.name)+'</h2><div class="family-tree" data-tree><ul>'+tree(selected,false,0,new Set())+'</ul></div><p class="muted">Cliquez sur les flèches pour déplier ou replier les branches. Limite : 12 générations et 500 nœuds par vue. Les liens hors de la famille apparaissent sur les fiches individuelles.</p>'):'<p>Aucun membre inscrit.</p>'),print);
   }
   if(section==='recherche'){
@@ -415,11 +498,30 @@ export default {async fetch(req,env){
   if(f){
    const n=pick(f,'name'),h=pick(f,'head');assert(n&&h,'Nom et chef obligatoires');
    const vals=[n,h,pick(f,'neighborhood'),pick(f,'history'),pick(f,'contact')];
-   if(id)await run('UPDATE bk_families SET name=?,head=?,neighborhood=?,history=?,contact=? WHERE id=?',...vals,id);
-   else await run('INSERT INTO bk_families(name,head,neighborhood,history,contact) VALUES(?,?,?,?,?)',...vals);
+   if(id&&id!=='nouveau'){
+    assert(await one('SELECT id FROM bk_families WHERE id=? AND archived=0',id),'Famille introuvable',404);
+    await run('UPDATE bk_families SET name=?,head=?,neighborhood=?,history=?,contact=? WHERE id=?',...vals,id);
+   }else await run('INSERT INTO bk_families(name,head,neighborhood,history,contact) VALUES(?,?,?,?,?)',...vals);
    await audit(s,'Famille enregistrée',n);return go(base+'/familles');
   }
-  if(id){const r=id==='nouveau'?{}:await one('SELECT * FROM bk_families WHERE id=?',id);assert(r,'Famille introuvable',404);const members=id==='nouveau'?[]:await all('SELECT id,name FROM bk_members WHERE family_id=? AND archived=0',id);return render('Famille',head('Fiche famille',print)+card(form(s,base+'/familles'+(id==='nouveau'?'':'/'+id),'<div class="formgrid">'+field('Nom de famille','name',r.name,'text',true)+field('Chef de famille','head',r.head,'text',true)+field('Quartier','neighborhood',r.neighborhood)+field('Contact','contact',r.contact)+field('Histoire','history',r.history,'textarea')+'</div>'))+card('<h2>Membres rattachés</h2>'+table(['Matricule','Nom'],members.map(m=>[ref(m.id),link(base+'/population/'+m.id,m.name)]))));}
+  if(id){
+   const isNew=id==='nouveau',root=base+'/familles',familyPath=isNew?root:root+'/'+id;
+   const r=isNew?{}:await one('SELECT * FROM bk_families WHERE id=? AND archived=0',id);
+   assert(r,'Famille introuvable',404);
+   const members=isNew?[]:await all('SELECT id,name,sex,status FROM bk_members WHERE family_id=? AND archived=0 ORDER BY name,id',id);
+   const back=isNew?root:familyPath,backLabel=isNew?'Retour aux familles':'Tableau de bord familial';
+   const title=isNew?'Nouvelle famille':'Fiche famille';
+   const inputs='<div class="family-form-grid">'+field('Nom de famille *','name',r.name,'text',true)+field('Chef de famille *','head',r.head,'text',true)+field('Quartier','neighborhood',r.neighborhood)+field('Contact','contact',r.contact,'tel')+'</div>';
+   const editor='<section class="card family-editor"><form method="post" action="'+esc(isNew?root:familyPath+'/modifier')+'" class="family-editor-form"><input type="hidden" name="csrf" value="'+esc(s.csrf)+'">'+
+    sectionForm('01','Identification et coordonnées','Renseignez les informations essentielles de la famille.',inputs)+
+    sectionForm('02','Histoire et patrimoine familial','Consignez les origines, les événements marquants et les informations à transmettre aux générations futures.',field('Histoire de la famille','history',r.history,'textarea')+'<small class="family-field-help">Facultatif · Les paragraphes et les retours à la ligne sont conservés.</small>')+
+    '<div class="record-footer family-form-footer"><span class="muted">* Champs obligatoires</span><div class="actions">'+link(back,'Annuler','btn secondary')+'<button type="submit">'+(isNew?'Enregistrer la famille':'Enregistrer les modifications')+'</button></div></div></form></section>';
+   const printFields='<section class="family-print-summary"><h2>Identification et coordonnées</h2>'+detail([['Nom de famille',r.name],['Chef de famille',r.head],['Quartier',r.neighborhood],['Contact',r.contact]])+'<h2>Histoire et patrimoine familial</h2><p class="pre record-description">'+esc(r.history||'Non renseignée')+'</p></section>';
+   const memberRows=members.length?table(['Matricule','Nom et prénoms','Sexe','Statut'],members.map(m=>['<span class="family-matricule">'+esc(ref(m.id))+'</span>',link(base+'/population/'+m.id,m.name),esc(m.sex||'—'),esc(m.status||'—')])):'<div class="family-empty"><span class="family-empty-icon" aria-hidden="true">0</span><div><h3>Aucun membre rattaché</h3><p>'+ (isNew?'Enregistrez d’abord la famille pour pouvoir y rattacher ses membres.':'Aucun membre actif n’est actuellement enregistré dans cette famille.')+'</p></div></div>';
+   const attached='<section class="card family-members"><div class="family-members-head"><div><h2>Membres rattachés <span class="tag">'+members.length+'</span></h2><p class="muted">Registre des membres actifs associés à cette famille.</p></div>'+(isNew?'':'<div class="actions">'+link(familyPath+'/membres','Voir la liste','btn secondary')+btn(base+'/population/nouveau?family='+id,'+ Ajouter un membre')+'</div>')+'</div>'+memberRows+'</section>';
+   const hero='<section class="family-sheet-banner"><div class="family-sheet-identity"><span class="family-sheet-mark" aria-hidden="true">'+esc(isNew?'F':(r.name||'F').trim()[0]?.toUpperCase()||'F')+'</span><div><p class="eyebrow">Registre des familles</p><h2>'+esc(isNew?'Enregistrement d’une famille':r.name)+'</h2><p>'+esc(isNew?'Identité, coordonnées et mémoire familiale.':'Chef de famille : '+r.head)+'</p></div></div><div class="family-sheet-counter"><strong>'+members.length+'</strong><span>Membre'+(members.length===1?'':'s')+' rattaché'+(members.length===1?'':'s')+'</span></div></section>';
+   return render('Famille',head(title,link(back,backLabel,'btn secondary')+print)+'<div class="family-sheet'+(isNew?' is-new':'')+'">'+hero+editor+(!isNew?printFields:'')+attached+'</div>');
+  }
   const rows=await all('SELECT f.*, (SELECT count(*) FROM bk_members WHERE family_id=f.id AND archived=0) n FROM bk_families f WHERE archived=0 AND (name LIKE ? OR head LIKE ?) ORDER BY name','%'+q+'%','%'+q+'%');
   return render('Familles',head('Familles',btn(base+'/familles/nouveau','+ Nouvelle famille')+print)+card(search(q)+table(['Famille','Chef','Quartier','Membres'],rows.map(r=>[link(base+'/familles/'+r.id,r.name),esc(r.head),esc(r.neighborhood),r.n]))));
  }
@@ -430,10 +532,21 @@ export default {async fetch(req,env){
  }
  if(admin&&mod==='genealogie'&&id){
   const root=await getMember(id);
-  const members=await all('SELECT id,name FROM bk_members WHERE archived=0'),relations=await all("SELECT * FROM bk_relations WHERE kind='parent'");
-  const names=new Map(members.map(m=>[m.id,m.name]));
-  function branch(mid,depth,seen){if(depth>12||seen.has(mid)||!names.has(mid))return '';const next=new Set(seen).add(mid);const children=relations.filter(r=>r.parent===mid&&names.has(r.child));return '<li><a class="tree-node" href="/admin/population/'+mid+'">'+esc(names.get(mid))+'</a>'+(children.length?'<ul>'+children.map(r=>branch(r.child,depth+1,next)).join('')+'</ul>':'')+'</li>'}
-  return render('Arbre généalogique',head('Descendance de '+root.name,print)+card('<div class="tree"><ul>'+branch(root.id,0,new Set())+'</ul></div><p class="muted">Douze générations maximum par vue. Cliquez sur un nom pour consulter sa fiche.</p>'));
+  const members=await all('SELECT id,name,sex FROM bk_members WHERE archived=0'),relations=await all("SELECT * FROM bk_relations");
+  const names=new Map(members.map(m=>[m.id,m.name])),adoptions=await all("SELECT * FROM bk_family_links WHERE type='enfant_adoptif' OR type='parent_adoptif'");
+  let nodes=0;
+  function branch(mid,up,depth,seen){
+   if(depth>12||nodes++>=500||seen.has(mid)||!names.has(mid))return '';
+   const next=new Set(seen).add(mid),related=relations.filter(r=>r.kind==='parent'&&(up?r.child===mid:r.parent===mid)).map(r=>up?r.parent:r.child).filter(x=>names.has(x));
+   const spouse=relations.filter(r=>r.kind==='conjoint'&&(r.parent===mid||r.child===mid)).map(r=>r.parent===mid?r.child:r.parent).filter(x=>names.has(x));
+   const adoption=adoptions.filter(r=>r.person_a===mid||r.person_b===mid).map(r=>{
+    const other=r.person_a===mid?r.person_b:r.person_a,code=r.person_a===mid?r.type:baseTypes.find(t=>t.code===r.type).inverse;
+    return names.has(other)?esc(labelFor(baseTypes.find(t=>t.code===code),members.find(p=>p.id===other)?.sex))+' : '+link('/admin/population/'+other,names.get(other)):'';
+   }).filter(Boolean);
+   return '<li><details open><summary>'+link('/admin/population/'+mid,names.get(mid),'tree-node')+'</summary>'+(spouse.length?'<p>Conjoints : '+spouse.map(x=>link('/admin/population/'+x,names.get(x))).join(' · ')+'</p>':'')+(adoption.length?'<p>Adoption : '+adoption.join(' · ')+'</p>':'')+(related.length?'<ul>'+related.map(x=>branch(x,up,depth+1,next)).join('')+'</ul>':'')+'</details></li>';
+  }
+  const up=branch(root.id,true,0,new Set());nodes=0;const down=branch(root.id,false,0,new Set());
+  return render('Arbre généalogique',head('Généalogie de '+root.name,btn('/admin/population/'+root.id,'Retour à la fiche')+print)+card('<h2>Ascendance</h2><div class="family-tree"><ul>'+up+'</ul></div><h2>Descendance</h2><div class="family-tree"><ul>'+down+'</ul></div><p class="muted">Douze générations et 500 nœuds maximum par vue. Les liens adoptifs sont indiqués séparément, sans confusion avec la filiation directe. Cliquez sur un nom pour consulter sa fiche.</p>'));
  }
  if((mod==='population'&&admin)||(!admin&&['profil','membres','descendants'].includes(mod))||(admin&&mod==='genealogie')){
   if(mod==='profil')return go(base+'/membres/'+s.member_id);
@@ -481,9 +594,25 @@ export default {async fetch(req,env){
     await audit(s,'Renouvellement code',id);return render('Code confidentiel',head('Nouveau code')+card('<h2>'+esc(code)+'</h2><p>À remettre au membre uniquement.</p>'+btn(memberPath,'Retour')));
    }
    if(sub==='relation'){
-    const other=Number(f.get('other')),kind=pick(f,'kind');await getMember(other);assert(other!==m.id&&['parent','enfant','conjoint'].includes(kind),'Relation invalide');
-    let a=kind==='enfant'?m.id:other,b=kind==='enfant'?other:m.id;if(kind==='conjoint'){a=Math.min(m.id,other);b=Math.max(m.id,other)}
-    await run('INSERT INTO bk_relations(parent,child,kind) VALUES(?,?,?)',a,b,kind==='conjoint'?'conjoint':'parent');await audit(s,'Relation ajoutée',id);return go(memberPath);
+    const other=Number(f.get('other')),kind=pick(f,'kind',100);assert(Number.isSafeInteger(other)&&other>0&&other!==m.id,'Relation invalide');
+    await getMember(other);
+    const catalog=await relationTypes(),type=catalog.find(t=>t.code===kind);assert(type,'Type de relation invalide');
+    const nature=pick(f,'nature',30),date=pick(f,'date',10),notes=pick(f,'notes',4000),documentId=pick(f,'document_id',100)||null;
+    assert(natureOptions.some(([v])=>v===nature),'Nature invalide');
+    assert(!date||(/^\d{4}-\d{2}-\d{2}$/.test(date)&&!Number.isNaN(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date),'Date invalide');
+    if(documentId)assert(await one('SELECT id FROM bk_media WHERE id=? AND member_id IN (?,?)',documentId,m.id,other),'Document non rattaché à l’un des membres');
+    if(['parent','enfant','conjoint','epoux'].includes(kind)){
+     const spouse=['conjoint','epoux'].includes(kind);
+     assert(spouse||!nature||nature==='biologique','Pour un lien non biologique, choisissez Adoption et tutelle ou Parenté coutumière.');
+     let a=kind==='enfant'?m.id:other,b=kind==='enfant'?other:m.id;if(spouse){a=Math.min(m.id,other);b=Math.max(m.id,other)}
+     const core=spouse?'conjoint':'parent';
+     // The old genealogy trigger is retained, including its cycle check.
+     await db.batch([sql('INSERT INTO bk_relations(parent,child,kind) VALUES(?,?,?)',a,b,core),sql('INSERT INTO bk_relation_details(parent,child,kind,type,nature,date,notes,document_id) VALUES(?,?,?,?,?,?,?,?)',a,b,core,spouse?kind:'parent',nature,date,notes,documentId)]);
+    }else{
+     const [a,b,code]=canonicalLink(m.id,other,type);
+     await run('INSERT INTO bk_family_links(person_a,person_b,type,nature,date,notes,document_id) VALUES(?,?,?,?,?,?,?)',a,b,code,nature,date,notes,documentId);
+    }
+    await audit(s,'Relation ajoutée',id+' / '+other+' / '+kind);return go(memberPath+'#relations');
    }
    if(sub==='upload'){
     assert(env.city_r2,'Configurez le bucket R2',503);
@@ -499,12 +628,28 @@ export default {async fetch(req,env){
     await audit(s,'Import médias individuels',staged.map(item=>item.id).join(','));
     return go(memberPath+'?media=ok#photographies');
    }
-   if(sub==='relation-supprimer'){await run('DELETE FROM bk_relations WHERE parent=? AND child=? AND kind=? AND (parent=? OR child=?)',Number(f.get('parent')),Number(f.get('child')),pick(f,'kind'),id,id);return go(memberPath)}
+   if(sub==='relation-supprimer'){
+    const extra=Number(f.get('link_id'));
+    if(extra){await run('DELETE FROM bk_family_links WHERE id=? AND (person_a=? OR person_b=?)',extra,id,id)}
+    else{const a=Number(f.get('parent')),b=Number(f.get('child')),k=pick(f,'kind');assert((a===m.id||b===m.id)&&['parent','conjoint'].includes(k),'Relation invalide');await db.batch([sql('DELETE FROM bk_relation_details WHERE parent=? AND child=? AND kind=?',a,b,k),sql('DELETE FROM bk_relations WHERE parent=? AND child=? AND kind=?',a,b,k)])}
+    await audit(s,'Relation retirée',id);return go(memberPath+'#relations');
+   }
    if(sub==='archive'){await db.batch([sql('UPDATE bk_members SET archived=1 WHERE id=?',id),sql('DELETE FROM bk_sessions WHERE member_id=?',id)]);await audit(s,'Archivage membre',id);return go(base+'/population')}
    throw new Err('Action inconnue',404);
   }
-  const relations=await all("SELECT r.*,m.id other,m.name FROM bk_relations r JOIN bk_members m ON m.id=CASE WHEN r.parent=? THEN r.child ELSE r.parent END WHERE (r.parent=? OR r.child=?) AND m.archived=0",id,id,id);
-  const rel=[];for(const r of relations)if(await allowed(r.other))rel.push(r);
+  const catalog=await relationTypes(),typeMap=new Map(catalog.map(t=>[t.code,t]));
+  const relations=await all("SELECT r.*,d.type,d.nature,d.date,d.notes,d.document_id,m.id other,m.name,m.sex FROM bk_relations r LEFT JOIN bk_relation_details d ON d.parent=r.parent AND d.child=r.child AND d.kind=r.kind JOIN bk_members m ON m.id=CASE WHEN r.parent=? THEN r.child ELSE r.parent END WHERE (r.parent=? OR r.child=?) AND m.archived=0",id,id,id);
+  const extra=await all("SELECT r.*,m.id other,m.name,m.sex FROM bk_family_links r JOIN bk_members m ON m.id=CASE WHEN r.person_a=? THEN r.person_b ELSE r.person_a END WHERE (r.person_a=? OR r.person_b=?) AND m.archived=0",id,id,id);
+  const rel=[];
+  for(const r of relations)if(await allowed(r.other))rel.push({...r,code:r.kind==='conjoint'?(r.type||'conjoint'):m.id===r.parent?'enfant':'parent'});
+  for(const r of extra)if(await allowed(r.other)){const t=typeMap.get(r.type);if(t)rel.push({...r,code:m.id===r.person_a?r.type:t.inverse,link_id:r.id});}
+  // Inference is administrative only: it must never expose data or grant access
+  // to people beyond the existing consent/subscription policy.
+  if(admin){
+   const people=new Map((await all('SELECT id,name,sex FROM bk_members WHERE archived=0')).map(p=>[p.id,p]));
+   const edges=await all("SELECT r.parent,r.child FROM bk_relations r JOIN bk_members a ON a.id=r.parent JOIN bk_members b ON b.id=r.child WHERE r.kind='parent' AND a.archived=0 AND b.archived=0");
+   for(const r of inferRelations(m.id,edges,people))if(!rel.some(x=>x.other===r.other&&typeMap.get(x.code)?.category===typeMap.get(r.code)?.category))rel.push({...r,inferred:true});
+  }
   const facts=await all("SELECT * FROM bk_records WHERE member_id=? AND archived=0 AND (module='faits' OR module='evenements') ORDER BY date",id);
   const media=await all('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_records r ON r.id=m.record_id WHERE m.member_id=? AND coalesce(fm.archived,0)=0 AND (m.record_id IS NULL OR r.archived=0) ORDER BY m.created DESC,m.id',id);
   const visible=admin?media:media.filter(x=>!x.record_id&&x.shared&&x.mime.startsWith('image/'));
@@ -520,7 +665,7 @@ export default {async fetch(req,env){
   let extendedData={};try{extendedData=JSON.parse(extended?.data||'{}')}catch{}
   const canDetails=admin||m.id===s.member_id;
   const nav=[['identite','Identité'],...(canDetails?[['biographie','Biographie']]:[]),['archives','Archives familiales'],['relations','Relations'],['chronologie','Chronologie'],['photographies','Photographies et documents'],...(admin?[['compte','Compte']]:[])];
-  let body=head('Fiche individuelle',admin?btn(memberPath+'/modifier','Modifier la fiche')+btn('/admin/genealogie/'+id,'Arbre des descendants')+print:'')+
+  let body=head('Fiche individuelle',admin?btn(memberPath+'/modifier','Modifier la fiche')+btn('/admin/genealogie/'+id,'Arbre généalogique')+print:'')+
    '<div class="member-sheet"><section class="member-hero"><div class="member-hero-main">'+(photo?'<a class="member-hero-avatar" href="/media/'+esc(photo.id)+'?view=1" target="_blank" rel="noopener noreferrer"><img src="/media/'+esc(photo.id)+'" alt="Portrait"></a>':'<div class="member-hero-avatar member-initial">'+esc((m.name||'?')[0])+'</div>')+'<div class="member-hero-name"><p class="eyebrow">Registre de la population</p><h2>'+esc(m.name)+'</h2><p>'+esc(ref(m.id))+' · Famille '+esc(m.family)+'</p><span class="member-status">'+esc(m.status||'Non renseigné')+'</span></div></div><div class="member-hero-stats"><a href="#relations"><strong>'+rel.length+'</strong><span>Relations</span></a><a href="#chronologie"><strong>'+accessibleFacts.length+'</strong><span>Faits</span></a><a href="#photographies"><strong>'+visible.length+'</strong><span>Médias</span></a></div></section>'+
    '<nav class="member-jump" aria-label="Rubriques de la fiche">'+nav.map(([k,l])=>link('#'+k,l)).join('')+'</nav>';
   body+=memberSection('identite','Identification et état civil','Informations générales et situation personnelle.',
@@ -537,8 +682,19 @@ export default {async fetch(req,env){
     admin?btn(memberPath+'/details','Compléter la fiche')+btn('/admin/familles/'+m.family_id,'Tableau de bord familial'):'');
   }
   body+=memberSection('archives','Archives et faits familiaux rattachés','Archives liées à ce membre et à sa famille.',table(['Date','Titre','Catégorie','Description'],familyFacts.map(r=>[esc(r.date),admin?link('/admin/familles/'+m.family_id+'/'+(r.kind==='evenement'?'evenements':r.kind==='archive'?'documents':'faits')+'/'+r.id,r.title):esc(r.title),esc(r.category),'<div class="pre record-description">'+esc(r.description)+'</div>'])));
-  const relationEdit=admin?'<div class="member-inline-form"><h3>Ajouter une relation familiale</h3>'+form(s,memberPath+'/relation','<div class="member-relation-fields">'+select('Type de relation','kind',[['parent','Parent'],['enfant','Enfant'],['conjoint','Conjoint']])+select('Personne concernée','other',(await all('SELECT id,name FROM bk_members WHERE id<>? AND archived=0 ORDER BY name',id)).map(r=>[r.id,r.name]))+'</div>','Ajouter le lien','class="member-relation-form"')+'</div>':'';
-  body+=memberSection('relations','Relations familiales','Parents, enfants et conjoints enregistrés.',table(['Lien','Membre',...(admin?['Action']:[])],rel.map(r=>[r.kind==='conjoint'?'Conjoint':Number(id)===r.parent?'Enfant':'Parent',link(base+(admin?'/population/':'/membres/')+r.other,r.name),...(admin?[form(s,memberPath+'/relation-supprimer','<input type="hidden" name="parent" value="'+r.parent+'"><input type="hidden" name="child" value="'+r.child+'"><input type="hidden" name="kind" value="'+r.kind+'">','Retirer','class="member-row-action"')]:[])]))+relationEdit);
+  const memberOptions=admin?await all('SELECT m.id,m.name,m.sex,f.name family FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.id<>? AND m.archived=0 ORDER BY m.name',id):[];
+  const typeOptions='<label>Type de relation<select name="kind" required data-relation-type><option value="">Choisir un lien</option>'+categories.map(c=>'<optgroup label="'+esc(c)+'" data-category="'+esc(c)+'">'+catalog.filter(t=>t.category===c).map(t=>'<option value="'+esc(t.code)+'">'+esc(optionLabel(t))+'</option>').join('')+'</optgroup>').join('')+'</select></label>';
+  const relationEdit=admin?'<div class="member-inline-form"><h3>Ajouter une relation familiale</h3><p class="muted">La personne sélectionnée est liée à '+esc(m.name)+'. Le lien inverse est créé automatiquement sur sa fiche. Les liens de filiation directe alimentent l’arbre généalogique.</p>'+form(s,memberPath+'/relation','<div class="member-relation-fields relation-editor">'+select('Catégorie','category',[['','Toutes les catégories'],...categories.map(c=>[c,c])],'')+typeOptions+'<label>Rechercher un membre<input type="search" data-member-filter placeholder="Nom, famille ou matricule BK-M-…"></label><label>Personne concernée<select name="other" required data-member-select><option value="">Sélectionner un membre</option>'+memberOptions.map(r=>'<option value="'+r.id+'">'+esc(r.name+' · '+r.family+' · '+ref(r.id))+'</option>').join('')+'</select></label>'+select('Nature du lien','nature',natureOptions,'')+field('Date de début (facultative)','date','','date')+select('Pièce justificative (facultative)','document_id',[['','Aucune — importer d’abord dans la fiche'],...media.map(r=>[r.id,r.title+' · '+r.filename])],'')+field('Observations (facultatives)','notes','','textarea')+'</div>','Ajouter le lien','class="member-relation-form"')+'</div>':'';
+  const relationGroups=categories.map(c=>{
+   const items=rel.filter(r=>typeMap.get(r.code)?.category===c);if(!items.length)return '';
+   return '<div class="relation-group"><h3>'+esc(c)+' <span class="tag">'+items.length+'</span></h3>'+table(['Lien','Membre',...(admin?['Précisions','Action']:[])],items.map(r=>{
+    const label=labelFor(typeMap.get(r.code),r.sex);
+    const info=r.inferred?'<span class="tag">Déduit de la filiation</span>':esc([natureOptions.find(([v])=>v===r.nature)?.[1]||'',r.date].filter(Boolean).join(' · '))+(r.notes?'<p class="pre record-description">'+esc(r.notes)+'</p>':'')+(r.document_id?btn('/media/'+r.document_id+'?view=1','Justificatif'):'');
+    const hidden=r.link_id?'<input type="hidden" name="link_id" value="'+r.link_id+'">':'<input type="hidden" name="parent" value="'+r.parent+'"><input type="hidden" name="child" value="'+r.child+'"><input type="hidden" name="kind" value="'+r.kind+'">';
+    return [esc(label),link(base+(admin?'/population/':'/membres/')+r.other,r.name),...(admin?[info||'—',r.inferred?'<span class="muted">Calcul automatique</span>':form(s,memberPath+'/relation-supprimer',hidden,'Retirer','class="member-row-action" data-confirm="Retirer ce lien des deux fiches ?"')]:[])];
+   }))+'</div>';
+  }).join('');
+  body+=memberSection('relations','Relations familiales','Liens de parenté, alliances, relations légales et coutumières.',(relationGroups||'<p class="record-empty">Aucune relation familiale enregistrée.</p>')+relationEdit,admin?btn('/admin/parametres/relations','Gérer les types de relation'):'');
   body+=memberSection('chronologie','Chronologie','Faits marquants et événements individuels.',table(['Date','Fait','Description'],accessibleFacts.map(r=>[esc(r.date),admin?link(base+'/'+r.module+'/'+r.id,r.title):esc(r.title),'<div class="pre record-description">'+esc(r.description)+'</div>'])),admin?btn(base+'/faits/nouveau?member='+id,'+ Ajouter un fait'):'');
   const importForm=admin?'<div class="member-upload"><h3>Importer des photographies ou des documents</h3><p class="muted">Sélectionnez plusieurs fichiers en une seule opération.</p>'+form(s,memberPath+'/upload','<div class="record-upload"><div class="member-upload-title">'+field('Titre ou type de document (facultatif)','title')+'</div><label for="member-documents">Fichiers à joindre<input id="member-documents" name="documents" type="file" accept=".pdf,.docx,.jpg,.jpeg,.png,.webp" multiple required data-record-files></label><p>PDF, Word (DOCX), JPEG, PNG, WebP · 10 fichiers maximum · 10 Mo au total par envoi.</p><p class="record-selection" data-file-selection aria-live="polite">Aucun fichier sélectionné.</p></div><div class="record-sharing">'+checked('Autoriser la consultation familiale (photographies uniquement)','shared',0)+'<small>Les PDF et documents Word restent privés. Les proches autorisés peuvent consulter les images partagées sans bouton de téléchargement.</small></div>','Importer les fichiers','enctype="multipart/form-data" class="member-upload-form"')+'</div>':'';
   body+=memberSection('photographies','Photographies et documents',photos.length+' photographie(s) · '+documents.length+' document(s)',
@@ -653,9 +809,19 @@ export default {async fetch(req,env){
   const rows=await all('SELECT m.id,m.name,m.sex,m.status,m.birth,m.profession,f.name family FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.archived=0 ORDER BY f.name,m.name');
   return render('Rapports',head('Registre général de population',print)+card('<p>BOUAKRO · Rapport du '+new Date().toLocaleDateString('fr-FR')+' · '+rows.length+' membres</p>'+table(['Matricule','Nom','Famille','Sexe','Naissance','Profession','Statut'],rows.map(m=>[ref(m.id),link('/admin/population/'+m.id,m.name),esc(m.family),esc(m.sex),esc(m.birth),esc(m.profession),esc(m.status)])))+card('<h2>Imprimer les autres registres</h2><div class="actions">'+Object.entries(modules).map(([k,v])=>btn('/admin/'+k,v[0])).join('')+btn('/admin/paiements','Paiements')+btn('/admin/cotisations','Cotisations')+'</div>'));
  }
+ if(admin&&mod==='parametres'&&id==='relations'){
+  if(f){
+   const label=pick(f,'label',100),inverse=pick(f,'inverse_label',100);assert(label&&inverse,'Renseignez le libellé et son inverse.');
+   const catalog=await relationTypes();assert(!catalog.some(t=>t.labels.some(l=>norm(l)===norm(label)||norm(l)===norm(inverse))),'Type de relation déjà existant.');
+   await run('INSERT INTO bk_relation_types(code,label,inverse_label) VALUES(?,?,?)','custom_'+random(),label,inverse);
+   await audit(s,'Type de relation ajouté',label);return go(path);
+  }
+  const custom=await all('SELECT * FROM bk_relation_types ORDER BY label');
+  return render('Types de relation',head('Types de relations familiales',btn('/admin/parametres','Paramètres'))+card('<h2>Ajouter un type personnalisé</h2><p>Définissez les deux libellés réciproques. Ces liens descriptifs n’accordent aucun accès supplémentaire.</p>'+form(s,path,'<div class="formgrid">'+field('Type de relation','label','','text',true)+field('Relation inverse','inverse_label','','text',true)+'</div>','Ajouter le type'))+card(table(['Type','Relation inverse'],custom.map(r=>[esc(r.label),esc(r.inverse_label)]))));
+ }
  if(admin&&mod==='parametres'){
   if(f){assert(env.city_kv,'KV non configuré',503);await env.city_kv.put('bk:public:description',pick(f,'description'));await audit(s,'Paramètres publics','Description');return go(path)}
-  return render('Paramètres',head('Paramètres du village')+card(form(s,path,field('Présentation publique','description',await env.city_kv?.get('bk:public:description')||'','textarea')))+card('<h2>Services connectés</h2>'+detail([['D1',env.city_d1?'Configuré':'Non configuré'],['KV',env.city_kv?'Configuré':'Non configuré'],['R2',env.city_r2?'Configuré':'Non configuré'],['Wave','Lien marchand fourni'],['Tarifs','1 100 F / 30 jours · 10 500 F / 365 jours']])+'<p>Les secrets et sauvegardes se gèrent depuis Cloudflare. Voir le guide fourni.</p>'));
+  return render('Paramètres',head('Paramètres du village',btn('/admin/parametres/relations','Types de relations'))+card(form(s,path,field('Présentation publique','description',await env.city_kv?.get('bk:public:description')||'','textarea')))+card('<h2>Services connectés</h2>'+detail([['D1',env.city_d1?'Configuré':'Non configuré'],['KV',env.city_kv?'Configuré':'Non configuré'],['R2',env.city_r2?'Configuré':'Non configuré'],['Wave','Lien marchand fourni'],['Tarifs','1 100 F / 30 jours · 10 500 F / 365 jours']])+'<p>Les secrets et sauvegardes se gèrent depuis Cloudflare. Voir le guide fourni.</p>'));
  }
  if(admin&&mod==='audit'){const rows=await all('SELECT * FROM bk_audit ORDER BY id DESC LIMIT 500');return render('Journal',head('Journal des opérations')+card(table(['Date','Acteur','Action','Détail'],rows.map(r=>[esc(r.created),esc(r.actor),esc(r.action),esc(r.detail)]))))}
  throw new Err('Page introuvable',404);

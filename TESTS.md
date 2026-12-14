@@ -34,3 +34,13 @@ Tests locaux : formulaire en quatre sections et sélection de fichiers multiples
 
 ## V1.3.3
 Six scénarios passent : nouvelle structure de fiche, biographies existantes, import multiple de PDF/PNG/DOCX, refus de fichiers invalides et des lots excédant dix documents, compatibilité de l'ancien formulaire d'import, stockage et liens R2, consultation et téléchargement administratifs, partage des seules images choisies, refus de téléchargement explicite en tant que membre, refus d'accès aux documents privés et aux utilisateurs non autorisés. La vérification visuelle dans le navigateur reste à effectuer (Chromium absent dans l'environnement de test).
+
+## V1.3.4 — Relations familiales
+- Migration 0003 réexécutable sur base existante, sans suppression des liens ni membres.
+- Filiation directe, relations inverses, cycle et doublons refusés ; affichage des liens déduits et de l'adoption dans la généalogie.
+- Types personnalisés et relations inverses, suppression des deux côtés, accès population interdit aux tiers.
+- À vérifier sur l'installation Cloudflare : formulaire sur mobile, filtre catégorie, recherche par matricule, sélection des justificatifs et déploiement de la migration.
+
+## V1.3.5 — Fiche famille professionnelle
+- Vérifier la création d'une famille puis sa modification, le retour approprié, le compteur et l'accès aux membres, l'impression de l'histoire intégrale et le rejet d'une famille inexistante.
+- Vérifier le formulaire sur écran étroit et large.

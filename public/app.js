@@ -43,3 +43,20 @@ document.addEventListener('change',e=>{
  input.setCustomValidity(invalid?'Sélectionnez au maximum 10 fichiers et 10 Mo au total.':'');
  if(invalid)status.textContent+=' — Limite dépassée.';
 });
+
+// Filter the member and relation lists locally, without changing stored IDs.
+for(const form of document.querySelectorAll('.member-relation-form')){
+ const category=form.elements.category,kind=form.querySelector('[data-relation-type]'),search=form.querySelector('[data-member-filter]'),member=form.querySelector('[data-member-select]');
+ const groups=Array.from(kind.querySelectorAll('optgroup')).map(el=>el.cloneNode(true));
+ const options=Array.from(member.options).slice(1).map(el=>el.cloneNode(true));
+ const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ category.addEventListener('change',()=>{
+  const prior=kind.value;kind.replaceChildren(new Option('Choisir un lien',''),...groups.filter(g=>!category.value||g.dataset.category===category.value).map(g=>g.cloneNode(true)));
+  if(Array.from(kind.options).some(o=>o.value===prior))kind.value=prior;
+ });
+ search.addEventListener('input',()=>{
+  const prior=member.value,q=normalize(search.value.trim());
+  member.replaceChildren(new Option('Sélectionner un membre',''),...options.filter(o=>normalize(o.textContent).includes(q)).map(o=>o.cloneNode(true)));
+  if(Array.from(member.options).some(o=>o.value===prior))member.value=prior;
+ });
+}

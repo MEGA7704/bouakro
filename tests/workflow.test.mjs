@@ -273,3 +273,83 @@ test('Fiche individuelle restructurée : import multiple, galerie et droits de c
  assert.equal((await req('/media/'+image.id+'?view=1',other)).status,403);
  assert.equal((await req('/media/'+image.id+'?view=1')).status,401);
 });
+
+test('Relations familiales : types, réciprocité, inférence, confidentialité et suppression',async()=>{
+ db.prepare('DELETE FROM bk_rate').run();
+ const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
+ const a=await csrf('/admin/population/1',admin);
+ const add=(id,other,kind,fields={})=>req('/admin/population/'+id+'/relation',admin,{csrf:a,other:String(other),kind,...fields});
+ const member=(id)=>req('/admin/population/'+id,admin).then(r=>r.text());
+ const create=(name,sex)=>Number(db.prepare('INSERT INTO bk_members(family_id,name,sex,consent) VALUES(1,?,?,1)').run(name,sex).lastInsertRowid);
+ const grandma=create('Grand-mère Relations','F'),father=create('Père Relations','M'),daughter=create('Fille Relations','F'),brother=create('Frère Relations','M'),aunt=create('Tante Relations','F'),adopted=create('Adoptif Relations','M');
+ assert.equal((await add(father,grandma,'parent',{nature:'biologique',date:'2020-01-01',notes:'Note privée'})).status,303);
+ assert.equal((await add(father,daughter,'enfant')).status,303);
+ assert.equal((await add(father,brother,'enfant')).status,303);
+ assert.equal((await add(grandma,aunt,'enfant')).status,303);
+ assert.match(await member(daughter),/>Grand-mère paternelle<\/td>/);
+ assert.match(await member(daughter),/>Tante paternelle<\/td>/);
+ assert.match(await member(daughter),/>Frère<\/td>/);
+ assert.match(await member(father),/>Fille<\/td>/);
+ assert.match(await member(grandma),/>Fils<\/td>/);
+ assert.match(await member(father),/Note privée/);
+ assert.match(await member(daughter),/Déduit de la filiation/);
+ assert.notEqual((await add(grandma,daughter,'parent')).status,303);
+ assert.notEqual((await add(daughter,daughter,'cousin')).status,303);
+ assert.notEqual((await add(daughter,brother,'type_inexistant')).status,303);
+ assert.notEqual((await add(daughter,brother,'cousin',{date:'2026-02-31'})).status,303);
+ assert.equal((await add(daughter,adopted,'enfant_adoptif',{nature:'legale'})).status,303);
+ assert.match(await member(daughter),/>Fils adoptif<\/td>/);
+ assert.match(await member(adopted),/>Mère adoptive<\/td>/);
+ assert.notEqual((await add(adopted,daughter,'parent_adoptif')).status,303);
+ assert.equal(db.prepare("SELECT count(*) n FROM bk_relations WHERE (parent=? AND child=?) OR (parent=? AND child=?)").get(daughter,adopted,adopted,daughter).n,0);
+ const graph=await req('/admin/genealogie/'+daughter,admin).then(r=>r.text());assert.match(graph,/Ascendance/);assert.match(graph,/Descendance/);assert.match(graph,/Adoption/);
+ assert.equal((await req('/admin/parametres/relations',admin,{csrf:a,label:'Référent familial test',inverse_label:'Protégé familial test'})).status,303);
+ const custom=db.prepare("SELECT code FROM bk_relation_types WHERE label='Référent familial test'").get().code;
+ assert.equal((await add(daughter,adopted,custom,{nature:'sociale'})).status,303);
+ assert.match(await member(adopted),/>Protégé familial test<\/td>/);
+ const r=db.prepare("SELECT id FROM bk_family_links WHERE type=?").get('enfant_adoptif');
+ assert.equal((await req('/admin/population/'+adopted+'/relation-supprimer',admin,{csrf:a,link_id:String(r.id)})).status,303);
+ assert.equal(db.prepare('SELECT id FROM bk_family_links WHERE id=?').get(r.id),undefined);
+ assert.doesNotMatch(await member(daughter),/>Fils adoptif<\/td>/);
+ // No extra relationship can create an authorized path to a third party.
+ db.prepare("UPDATE bk_members SET expiry=datetime('now','+1 day') WHERE id=?").run(daughter);
+ // Session token must match the app's 48-hex cookie format.
+ const validToken='ab'.repeat(24),validDigest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(validToken));
+ db.prepare('INSERT INTO bk_sessions VALUES(?,?,?,?,?)').run(Buffer.from(validDigest).toString('hex'),'population',daughter,'relation-csrf',Date.now()+500000);
+ const pop='bk_session='+validToken;
+ assert.equal((await req('/population/membres/'+daughter,pop)).status,200);
+ assert.equal((await req('/population/membres/'+adopted,pop)).status,403);
+ assert.equal((await req('/population/membres/'+daughter+'/relation',pop,{csrf:'relation-csrf',other:String(adopted),kind:'enfant'})).status,403);
+ assert.doesNotMatch(await req('/population/membres/'+daughter,pop).then(r=>r.text()),/Protégé familial test|Référent familial test|Note privée/);
+});
+test('Migration 0003 : additive et réexécutable sur une base existante',()=>{
+ const oldDb=new DatabaseSync(':memory:');
+ for(const file of ['0001_initial.sql','0002_familles.sql'])oldDb.exec(fs.readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));
+ oldDb.exec("INSERT INTO bk_families(name,head) VALUES('Famille ancienne','Chef');INSERT INTO bk_members(family_id,name) VALUES(1,'Parent'),(1,'Enfant');INSERT INTO bk_relations VALUES(1,2,'parent');");
+ const migration=fs.readFileSync(new URL('../migrations/0003_relations_familiales.sql',import.meta.url),'utf8');oldDb.exec(migration);oldDb.exec(migration);
+ assert.equal(oldDb.prepare('SELECT count(*) n FROM bk_relations').get().n,1);
+ assert.equal(oldDb.prepare('SELECT count(*) n FROM bk_members').get().n,2);
+ assert.equal(oldDb.prepare('SELECT count(*) n FROM bk_family_links').get().n,0);
+ oldDb.close();
+});
+
+test('Fiche famille professionnelle : création, modification, impression et membres',async()=>{
+ db.prepare('DELETE FROM bk_rate').run();
+ const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
+ const create=await req('/admin/familles/nouveau',admin);
+ assert.equal(create.status,200);
+ const html=await create.text();
+ for(const item of ['family-sheet-banner','family-form-grid','Identification et coordonnées','Histoire et patrimoine familial','family-members','Aucun membre rattaché','action="/admin/familles"','Enregistrer la famille'])assert.ok(html.includes(item),item);
+ const token=await csrf('/admin/familles/nouveau',admin);
+ assert.equal((await req('/admin/familles',admin,{csrf:token,name:'Famille Présentation',head:'Chef Exemple',neighborhood:'Quartier',contact:'0700000000',history:'Premier paragraphe.\nDeuxième paragraphe.'})).status,303);
+ const id=db.prepare("SELECT id FROM bk_families WHERE name='Famille Présentation'").get().id;
+ db.prepare("INSERT INTO bk_members(family_id,name,sex,status) VALUES(?, 'Membre Exemple','F','Vivant')").run(id);
+ const edit=await req('/admin/familles/'+id+'/modifier',admin);assert.equal(edit.status,200);
+ const markup=await edit.text();
+ for(const item of ['action="/admin/familles/'+id+'/modifier"','family-print-summary','Famille Présentation','Membre Exemple','Deuxième paragraphe.','/admin/population/nouveau?family='+id,'Imprimer / PDF'])assert.ok(markup.includes(item),item);
+ assert.equal((await req('/admin/familles/'+id+'/modifier',admin,{csrf:token,name:'Famille Présentation modifiée',head:'Chef Exemple',neighborhood:'Quartier B',contact:'0700000000',history:'Texte historique modifié.'})).status,303);
+ assert.equal(db.prepare('SELECT history FROM bk_families WHERE id=?').get(id).history,'Texte historique modifié.');
+ assert.equal(db.prepare('SELECT count(*) n FROM bk_members WHERE family_id=?').get(id).n,1);
+ assert.equal((await req('/admin/familles/999999/modifier',admin,{csrf:token,name:'Inconnue',head:'Inconnu'})).status,404);
+ assert.equal((await req('/admin/familles/'+id+'/modifier',admin,{csrf:token,name:'',head:'Chef'})).status,400);
+});
