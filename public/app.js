@@ -30,3 +30,16 @@ document.addEventListener('click',e=>{
  if(zoom){familyZoom=Math.max(.6,Math.min(1.6,familyZoom+Number(zoom.dataset.treeZoom)));document.querySelectorAll('[data-tree]').forEach(el=>el.firstElementChild.style.fontSize=(familyZoom*100)+'%')}
  if(e.target.closest('[data-tree-expand]'))document.querySelectorAll('[data-tree] details').forEach(el=>el.open=true);
 });
+
+// Announce the selected documents without exposing file contents to any service.
+document.addEventListener('change',e=>{
+ const input=e.target.closest('[data-record-files]');
+ if(!input)return;
+ const status=input.closest('.record-upload')?.querySelector('[data-file-selection]');
+ if(!status)return;
+ const files=Array.from(input.files||[]),bytes=files.reduce((n,f)=>n+f.size,0);
+ status.textContent=files.length?files.length+' fichier(s) · '+(bytes/1024/1024).toLocaleString('fr-FR',{maximumFractionDigits:2})+' Mo — '+files.map(f=>f.name).join(', '):'Aucun fichier sélectionné.';
+ const invalid=files.length>10||bytes>10*1024*1024;
+ input.setCustomValidity(invalid?'Sélectionnez au maximum 10 fichiers et 10 Mo au total.':'');
+ if(invalid)status.textContent+=' — Limite dépassée.';
+});

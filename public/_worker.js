@@ -65,6 +65,43 @@ const pick=(f,k,max=5000)=>String(f.get(k)||'').trim().slice(0,max);
 const chk=(f,k)=>f.get(k)==='1'?1:0;
 const num=(f,k)=>{const n=Number(f.get(k)||0);if(!Number.isSafeInteger(n)||n<0||n>1000000000)throw new Err('Montant invalide',400);return n};
 const checked=(label,name,value)=>'<label><input type="checkbox" class="check" name="'+name+'" value="1" '+(value?'checked':'')+'> '+esc(label)+'</label>';
+const recordFileTypes={
+ pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',
+ docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+};
+const fileSize=n=>Number(n)<1024*1024?Math.max(1,Math.round(Number(n)/1024))+' Ko':(Number(n)/(1024*1024)).toLocaleString('fr-FR',{maximumFractionDigits:2})+' Mo';
+const fileType=m=>m.mime==='application/pdf'?'PDF':m.mime.startsWith('image/')?m.mime.substring(6).toUpperCase():'WORD';
+const previewable=m=>m.mime==='application/pdf'||['image/jpeg','image/png','image/webp'].includes(m.mime);
+const fileLinks=m=>'<div class="record-file-actions"><a class="btn secondary" href="/media/'+esc(m.id)+'?view=1" target="_blank" rel="noopener noreferrer">Consulter ↗</a><a class="btn secondary" href="/media/'+esc(m.id)+'?download=1">Télécharger ↓</a></div>';
+const recordFiles=(rows,empty='Aucun document joint à ce dossier.')=>rows.length?'<div class="record-files">'+rows.map(m=>'<article class="record-file"><span class="record-file-type">'+esc(fileType(m))+'</span><div class="record-file-info"><strong>'+esc(m.title||m.filename)+'</strong><small>'+esc(m.filename)+' · '+esc(fileSize(m.bytes))+'</small></div>'+fileLinks(m)+'</article>').join('')+'</div>':'<p class="record-empty">'+esc(empty)+'</p>';
+const memberSection=(id,title,subtitle,body,actions='')=>'<section id="'+esc(id)+'" class="card member-section"><div class="member-section-head"><div><h2>'+esc(title)+'</h2><p>'+esc(subtitle)+'</p></div>'+(actions?'<div class="actions member-section-actions">'+actions+'</div>':'')+'</div>'+body+'</section>';
+const memberDetails=entries=>'<dl class="member-details">'+entries.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(value===null||value===undefined||value===''?'—':value)+'</dd></div>').join('')+'</dl>';
+const memberMediaLinks=(m,admin)=>admin?fileLinks(m):'<a class="btn secondary" href="/media/'+esc(m.id)+'?view=1" target="_blank" rel="noopener noreferrer">Consulter ↗</a>';
+const photosGrid=(rows,admin)=>rows.length?'<div class="member-photo-grid">'+rows.map(m=>'<article class="member-photo"><a class="member-photo-preview" href="/media/'+esc(m.id)+'?view=1" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="/media/'+esc(m.id)+'" alt="'+esc(m.title||m.filename)+'"></a><div class="member-photo-meta"><strong>'+esc(m.title||m.filename)+'</strong><small>'+esc(m.filename)+' · '+esc(fileSize(m.bytes))+'</small>'+(admin?'<span class="member-visibility">'+(m.shared?'Image partagée avec les proches autorisés':'Privé')+'</span>':'')+memberMediaLinks(m,admin)+'</div></article>').join('')+'</div>':'<p class="record-empty">Aucune photographie enregistrée.</p>';
+const sectionForm=(number,title,subtitle,body)=>'<section class="record-section"><div class="record-section-head"><span class="record-step">'+number+'</span><div><h2>'+esc(title)+'</h2><p>'+esc(subtitle)+'</p></div></div>'+body+'</section>';
+async function prepareRecordFiles(formData,fields=['documents']){
+ const files=fields.flatMap(k=>formData.getAll(k)).filter(x=>typeof x!=='string'&&x.name);
+ assert(files.length<=10,'Maximum 10 pièces jointes par envoi.');
+ assert(files.reduce((n,f)=>n+f.size,0)<=10*1024*1024,'Maximum 10 Mo par envoi.',413);
+ const prepared=[];
+ for(const file of files){
+  const extension=file.name.split('.').pop().toLowerCase(), mime=recordFileTypes[extension];
+  assert(mime&&file.size>0,'Format non pris en charge : PDF, DOCX, JPEG, PNG ou WebP.');
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const ascii=(a,b)=>new TextDecoder().decode(bytes.slice(a,b));
+  const valid=mime==='application/pdf'?ascii(0,5)==='%PDF-':mime==='image/jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:mime==='image/png'?bytes.slice(0,8).join(',')==='137,80,78,71,13,10,26,10':mime==='image/webp'?ascii(0,4)==='RIFF'&&ascii(8,12)==='WEBP':bytes[0]===80&&bytes[1]===75&&bytes[2]===3&&bytes[3]===4&&new TextDecoder('latin1').decode(bytes).includes('word/document.xml');
+  assert(valid,'Le contenu du fichier ne correspond pas au format annoncé : '+file.name);
+  const name=file.name.replace(/[\x00-\x1f\x7f]/g,'').slice(0,220)||'document.'+extension;
+  prepared.push({id:random(),name,mime,bytes});
+ }
+ return prepared;
+}
+function downloadDisposition(m,download){
+ const ext=Object.keys(recordFileTypes).find(k=>recordFileTypes[k]===m.mime)||'bin';
+ const name=String(m.filename||('document.'+ext)).replace(/[\x00-\x1f\x7f]/g,'').toWellFormed();
+ return (download?'attachment':'inline')+'; filename="document-'+m.id+'.'+ext+'"; filename*=UTF-8'+"''"+encodeURIComponent(name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+}
+
 class Err extends Error{constructor(m,status=400){super(m);this.status=status}}
 const assert=(condition,msg,status=400)=>{if(!condition)throw new Err(msg,status)};
 const active=s=>s?.role==='admin'||!!(s?.expiry&&s.expiry>new Date().toISOString().slice(0,19).replace('T',' '));
@@ -197,10 +234,12 @@ export default {async fetch(req,env){
   return !!r;
  };
  if(parts[0]==='media'){
-  const m=await one('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id WHERE m.id=? AND coalesce(fm.archived,0)=0',parts[1]);assert(m,'Fichier introuvable',404);
-  assert(admin||(m.member_id&&m.shared&&await allowed(m.member_id)&&m.mime.startsWith('image/')),'Accès non autorisé',403);
+  const m=await one('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_records r ON r.id=m.record_id WHERE m.id=? AND coalesce(fm.archived,0)=0 AND (m.record_id IS NULL OR r.archived=0)',parts[1]);assert(m,'Fichier introuvable',404);
+  const download=u.searchParams.get('download')==='1',view=u.searchParams.get('view')==='1';
+  assert(admin||(!m.record_id&&!download&&m.member_id&&m.shared&&await allowed(m.member_id)&&m.mime.startsWith('image/')),'Accès non autorisé',403);
   assert(env.city_r2,'R2 non configuré',503);const obj=await env.city_r2.get(m.id);assert(obj,'Fichier manquant',404);
-  return new Response(obj.body,{headers:{...headers,'content-type':m.mime,'content-disposition':(m.mime.startsWith('image/')?'inline':'attachment')+'; filename="document-'+m.id+'"'}});
+  if(admin&&view&&!download&&!previewable(m))return render(m.title,head('Document joint')+card('<h2>'+esc(m.title)+'</h2>'+detail([['Nom du fichier',m.filename],['Format',fileType(m)],['Taille',fileSize(m.bytes)]])+'<p class="muted">Ce format nécessite une application compatible pour consulter son contenu. Téléchargez le fichier pour l’ouvrir dans Word ou LibreOffice.</p>'+btn('/media/'+m.id+'?download=1','Télécharger le document')));
+  return new Response(obj.body,{headers:{...headers,'content-type':m.mime,'content-disposition':downloadDisposition(m,download||!previewable(m)||(m.mime==='application/pdf'&&!view))}});
  }
  assert(parts[0]===s.role,'Accès interdit',403);
  if(mod==='dashboard'){
@@ -447,11 +486,18 @@ export default {async fetch(req,env){
     await run('INSERT INTO bk_relations(parent,child,kind) VALUES(?,?,?)',a,b,kind==='conjoint'?'conjoint':'parent');await audit(s,'Relation ajoutée',id);return go(memberPath);
    }
    if(sub==='upload'){
-    assert(env.city_r2,'Configurez le bucket R2',503);const file=f.get('file');assert(file&&file.size>0&&file.size<=10*1024*1024,'Fichier limité à 10 Mo');
-    const allowedTypes=['image/jpeg','image/png','image/webp','application/pdf'];assert(allowedTypes.includes(file.type),'Format autorisé : JPEG, PNG, WebP, PDF');
-    const bytes=new Uint8Array(await file.arrayBuffer());const valid=file.type==='image/jpeg'?bytes[0]===255&&bytes[1]===216:file.type==='image/png'?bytes.slice(0,4).join(',')==='137,80,78,71':file.type==='image/webp'?new TextDecoder().decode(bytes.slice(0,4))==='RIFF'&&new TextDecoder().decode(bytes.slice(8,12))==='WEBP':new TextDecoder().decode(bytes.slice(0,5))==='%PDF-';assert(valid,'Type de fichier non valide');
-    const key=random();await env.city_r2.put(key,bytes,{httpMetadata:{contentType:file.type}});try{await run('INSERT INTO bk_media(id,member_id,title,filename,mime,bytes,shared) VALUES(?,?,?,?,?,?,?)',key,id,pick(f,'title')||file.name,file.name,file.type,file.size,chk(f,'shared'))}catch(e){await env.city_r2.delete(key);throw e}
-    await audit(s,'Import média',key);return go(memberPath);
+    assert(env.city_r2,'Configurez le bucket R2',503);
+    const prepared=await prepareRecordFiles(f,['documents','file']);assert(prepared.length>0,'Sélectionnez au moins un fichier.');
+    const title=pick(f,'title',180),share=chk(f,'shared'),staged=[];
+    try{
+     for(const item of prepared){await env.city_r2.put(item.id,item.bytes,{httpMetadata:{contentType:item.mime}});staged.push(item)}
+     await db.batch(staged.map(item=>sql('INSERT INTO bk_media(id,member_id,title,filename,mime,bytes,shared) VALUES(?,?,?,?,?,?,?)',item.id,id,title?(staged.length>1?title+' — '+item.name:title):item.name,item.name,item.mime,item.bytes.length,share&&item.mime.startsWith('image/')?1:0)));
+    }catch(e){
+     for(const item of staged){try{if(!await one('SELECT id FROM bk_media WHERE id=?',item.id))await env.city_r2.delete(item.id)}catch(cleanup){console.error('Nettoyage média :',cleanup.message)}}
+     throw e;
+    }
+    await audit(s,'Import médias individuels',staged.map(item=>item.id).join(','));
+    return go(memberPath+'?media=ok#photographies');
    }
    if(sub==='relation-supprimer'){await run('DELETE FROM bk_relations WHERE parent=? AND child=? AND kind=? AND (parent=? OR child=?)',Number(f.get('parent')),Number(f.get('child')),pick(f,'kind'),id,id);return go(memberPath)}
    if(sub==='archive'){await db.batch([sql('UPDATE bk_members SET archived=1 WHERE id=?',id),sql('DELETE FROM bk_sessions WHERE member_id=?',id)]);await audit(s,'Archivage membre',id);return go(base+'/population')}
@@ -460,20 +506,47 @@ export default {async fetch(req,env){
   const relations=await all("SELECT r.*,m.id other,m.name FROM bk_relations r JOIN bk_members m ON m.id=CASE WHEN r.parent=? THEN r.child ELSE r.parent END WHERE (r.parent=? OR r.child=?) AND m.archived=0",id,id,id);
   const rel=[];for(const r of relations)if(await allowed(r.other))rel.push(r);
   const facts=await all("SELECT * FROM bk_records WHERE member_id=? AND archived=0 AND (module='faits' OR module='evenements') ORDER BY date",id);
-  const media=await all('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id WHERE m.member_id=? AND coalesce(fm.archived,0)=0 ORDER BY m.created DESC',id);
-  const visible=admin?media:media.filter(x=>x.shared&&x.mime.startsWith('image/'));
+  const media=await all('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_records r ON r.id=m.record_id WHERE m.member_id=? AND coalesce(fm.archived,0)=0 AND (m.record_id IS NULL OR r.archived=0) ORDER BY m.created DESC,m.id',id);
+  const visible=admin?media:media.filter(x=>!x.record_id&&x.shared&&x.mime.startsWith('image/'));
+  const photos=visible.filter(x=>x.mime.startsWith('image/')),documents=visible.filter(x=>!x.mime.startsWith('image/'));
   await audit(s,'Consultation fiche',id);
-  const photo=visible.find(x=>x.mime.startsWith('image/'));
+  const photo=photos[0];
   const personFields=admin||m.id===s.member_id?memberFields:memberFields.filter(x=>!['phone','email','residence','household','death','burial'].includes(x[1]));
-  let body=head('Fiche individuelle',admin?btn(memberPath+'/modifier','Modifier')+btn('/admin/genealogie/'+id,'Arbre des descendants')+print:'')+card('<div class="profile">'+(photo?'<img class="avatar" src="/media/'+photo.id+'" alt="Portrait">':'<div class="avatar">'+esc(m.name[0])+'</div>')+'<div><h2>'+esc(m.name)+'</h2><p class="muted">'+ref(m.id)+' · '+esc(m.family)+'</p><span class="tag">'+esc(m.status)+'</span></div></div>'+detail([...personFields.filter(x=>x[1]!=='biography').map(([l,k])=>[l,m[k]]),['Âge',m.birth?age(m.birth,m.death):'Non renseigné'],['Enfants enregistrés',String(rel.filter(r=>r.kind==='parent'&&r.parent===m.id).length)]])+ '<h3>Biographie</h3><p class="pre">'+esc(m.biography||'Non renseignée')+'</p>');
+  const byKeys=keys=>personFields.filter(([l,k])=>keys.includes(k)).map(([l,k])=>[l,m[k]]);
+  const detailsGroup=(title,entries)=>entries.length?'<div class="member-details-group"><h3>'+esc(title)+'</h3>'+memberDetails(entries)+'</div>':'';
+  const familyFacts=await all("SELECT * FROM bk_family_entries WHERE member_id=? AND family_id=? AND archived=0"+(admin?'':' AND shared=1')+" ORDER BY date DESC",id,m.family_id);
+  const accessibleFacts=facts.filter(r=>admin||r.public),children=rel.filter(r=>r.kind==='parent'&&r.parent===m.id).length;
   const extended=await one('SELECT d.*,b.name branch FROM bk_member_details d LEFT JOIN bk_family_branches b ON b.id=d.branch_id AND b.family_id=? WHERE d.member_id=?',m.family_id,id);
   let extendedData={};try{extendedData=JSON.parse(extended?.data||'{}')}catch{}
-  if(admin||m.id===s.member_id){body+=card('<h2>Biographie enrichie et informations complémentaires</h2>'+ (admin?btn(memberPath+'/details','Compléter la fiche')+btn('/admin/familles/'+m.family_id,'Tableau de bord familial'):'')+detail([['Branche',extended?.branch],...extendedFields.map(([l,k])=>[l,extendedData[k]])]));}
-  {const familyFacts=await all("SELECT * FROM bk_family_entries WHERE member_id=? AND family_id=? AND archived=0"+(admin?'':' AND shared=1')+" ORDER BY date DESC",id,m.family_id);body+=card('<h2>Archives et faits familiaux rattachés</h2>'+table(['Date','Titre','Catégorie','Description'],familyFacts.map(r=>[esc(r.date),admin?link('/admin/familles/'+m.family_id+'/'+(r.kind==='evenement'?'evenements':r.kind==='archive'?'documents':'faits')+'/'+r.id,r.title):esc(r.title),esc(r.category),esc(r.description)])));}
-  body+=card('<h2>Relations familiales</h2>'+table(['Lien','Membre',...(admin?['Action']:[])],rel.map(r=>[r.kind==='conjoint'?'Conjoint':Number(id)===r.parent?'Enfant':'Parent',link(base+(admin?'/population/':'/membres/')+r.other,r.name),...(admin?[form(s,memberPath+'/relation-supprimer','<input type="hidden" name="parent" value="'+r.parent+'"><input type="hidden" name="child" value="'+r.child+'"><input type="hidden" name="kind" value="'+r.kind+'">','Retirer')]:[])]))+(admin?form(s,memberPath+'/relation',select('Type','kind',[['parent','Parent'],['enfant','Enfant'],['conjoint','Conjoint']])+select('Personne','other',(await all('SELECT id,name FROM bk_members WHERE id<>? AND archived=0 ORDER BY name',id)).map(r=>[r.id,r.name])),'Ajouter le lien'):''));
-  body+=card('<h2>Chronologie</h2>'+ (admin?btn(base+'/faits/nouveau?member='+id,'+ Ajouter un fait'):'')+table(['Date','Fait','Description'],facts.filter(r=>admin||r.public).map(r=>[esc(r.date),admin?link(base+'/'+r.module+'/'+r.id,r.title):esc(r.title),esc(r.description)])));
-  body+=card('<h2>Photographies et documents</h2><div class="grid gallery">'+visible.map(x=>'<div>'+ (x.mime.startsWith('image/')?'<img src="/media/'+x.id+'" alt="'+esc(x.title)+'">':link('/media/'+x.id,'Ouvrir le document'))+'<p>'+esc(x.title)+'</p></div>').join('')+'</div>'+(admin?form(s,memberPath+'/upload',field('Titre / type de document','title')+'<label>Fichier PDF ou image (10 Mo maximum)<input type="file" name="file" accept="image/jpeg,image/png,image/webp,application/pdf" required></label>'+checked('Autoriser la consultation familiale (images uniquement)','shared',0),'Importer','enctype="multipart/form-data"'):''));
-  if(admin)body+=card('<h2>Administration du compte</h2><p>Abonnement : '+esc(m.expiry||'Non souscrit')+'</p>'+form(s,memberPath+'/code','','Générer un nouveau code')+ '<hr>'+form(s,memberPath+'/archive','','Archiver le membre','data-confirm="Archiver ce membre ?"'));
+  const canDetails=admin||m.id===s.member_id;
+  const nav=[['identite','Identité'],...(canDetails?[['biographie','Biographie']]:[]),['archives','Archives familiales'],['relations','Relations'],['chronologie','Chronologie'],['photographies','Photographies et documents'],...(admin?[['compte','Compte']]:[])];
+  let body=head('Fiche individuelle',admin?btn(memberPath+'/modifier','Modifier la fiche')+btn('/admin/genealogie/'+id,'Arbre des descendants')+print:'')+
+   '<div class="member-sheet"><section class="member-hero"><div class="member-hero-main">'+(photo?'<a class="member-hero-avatar" href="/media/'+esc(photo.id)+'?view=1" target="_blank" rel="noopener noreferrer"><img src="/media/'+esc(photo.id)+'" alt="Portrait"></a>':'<div class="member-hero-avatar member-initial">'+esc((m.name||'?')[0])+'</div>')+'<div class="member-hero-name"><p class="eyebrow">Registre de la population</p><h2>'+esc(m.name)+'</h2><p>'+esc(ref(m.id))+' · Famille '+esc(m.family)+'</p><span class="member-status">'+esc(m.status||'Non renseigné')+'</span></div></div><div class="member-hero-stats"><a href="#relations"><strong>'+rel.length+'</strong><span>Relations</span></a><a href="#chronologie"><strong>'+accessibleFacts.length+'</strong><span>Faits</span></a><a href="#photographies"><strong>'+visible.length+'</strong><span>Médias</span></a></div></section>'+
+   '<nav class="member-jump" aria-label="Rubriques de la fiche">'+nav.map(([k,l])=>link('#'+k,l)).join('')+'</nav>';
+  body+=memberSection('identite','Identification et état civil','Informations générales et situation personnelle.',
+   detailsGroup('Identité',byKeys(['name','sex','birth','birthplace','nationality']).concat([['Âge',m.birth?age(m.birth,m.death):'Non renseigné']]))+
+   detailsGroup('Situation familiale et professionnelle',byKeys(['marital','profession','education','household']).concat([['Enfants enregistrés',String(children)]]))+
+   detailsGroup('Résidence et coordonnées',byKeys(['residence','phone','email']))+
+   detailsGroup('Informations complémentaires d’état civil',byKeys(['death','burial']))+
+   '<div class="member-narrative"><h3>Biographie générale</h3><p class="pre record-description">'+esc(m.biography||'Non renseignée')+'</p></div>');
+  if(canDetails){
+   const short=extendedFields.slice(0,6),long=extendedFields.slice(6);
+   body+=memberSection('biographie','Biographie enrichie et informations complémentaires','Parcours de vie, origines et témoignages.',
+    detailsGroup('Origines et références',[['Branche',extended?.branch],...short.map(([l,k])=>[l,extendedData[k]])])+
+    '<div class="member-narratives">'+long.map(([l,k])=>'<article><h3>'+esc(l)+'</h3><p class="pre record-description">'+esc(extendedData[k]||'—')+'</p></article>').join('')+'</div>',
+    admin?btn(memberPath+'/details','Compléter la fiche')+btn('/admin/familles/'+m.family_id,'Tableau de bord familial'):'');
+  }
+  body+=memberSection('archives','Archives et faits familiaux rattachés','Archives liées à ce membre et à sa famille.',table(['Date','Titre','Catégorie','Description'],familyFacts.map(r=>[esc(r.date),admin?link('/admin/familles/'+m.family_id+'/'+(r.kind==='evenement'?'evenements':r.kind==='archive'?'documents':'faits')+'/'+r.id,r.title):esc(r.title),esc(r.category),'<div class="pre record-description">'+esc(r.description)+'</div>'])));
+  const relationEdit=admin?'<div class="member-inline-form"><h3>Ajouter une relation familiale</h3>'+form(s,memberPath+'/relation','<div class="member-relation-fields">'+select('Type de relation','kind',[['parent','Parent'],['enfant','Enfant'],['conjoint','Conjoint']])+select('Personne concernée','other',(await all('SELECT id,name FROM bk_members WHERE id<>? AND archived=0 ORDER BY name',id)).map(r=>[r.id,r.name]))+'</div>','Ajouter le lien','class="member-relation-form"')+'</div>':'';
+  body+=memberSection('relations','Relations familiales','Parents, enfants et conjoints enregistrés.',table(['Lien','Membre',...(admin?['Action']:[])],rel.map(r=>[r.kind==='conjoint'?'Conjoint':Number(id)===r.parent?'Enfant':'Parent',link(base+(admin?'/population/':'/membres/')+r.other,r.name),...(admin?[form(s,memberPath+'/relation-supprimer','<input type="hidden" name="parent" value="'+r.parent+'"><input type="hidden" name="child" value="'+r.child+'"><input type="hidden" name="kind" value="'+r.kind+'">','Retirer','class="member-row-action"')]:[])]))+relationEdit);
+  body+=memberSection('chronologie','Chronologie','Faits marquants et événements individuels.',table(['Date','Fait','Description'],accessibleFacts.map(r=>[esc(r.date),admin?link(base+'/'+r.module+'/'+r.id,r.title):esc(r.title),'<div class="pre record-description">'+esc(r.description)+'</div>'])),admin?btn(base+'/faits/nouveau?member='+id,'+ Ajouter un fait'):'');
+  const importForm=admin?'<div class="member-upload"><h3>Importer des photographies ou des documents</h3><p class="muted">Sélectionnez plusieurs fichiers en une seule opération.</p>'+form(s,memberPath+'/upload','<div class="record-upload"><div class="member-upload-title">'+field('Titre ou type de document (facultatif)','title')+'</div><label for="member-documents">Fichiers à joindre<input id="member-documents" name="documents" type="file" accept=".pdf,.docx,.jpg,.jpeg,.png,.webp" multiple required data-record-files></label><p>PDF, Word (DOCX), JPEG, PNG, WebP · 10 fichiers maximum · 10 Mo au total par envoi.</p><p class="record-selection" data-file-selection aria-live="polite">Aucun fichier sélectionné.</p></div><div class="record-sharing">'+checked('Autoriser la consultation familiale (photographies uniquement)','shared',0)+'<small>Les PDF et documents Word restent privés. Les proches autorisés peuvent consulter les images partagées sans bouton de téléchargement.</small></div>','Importer les fichiers','enctype="multipart/form-data" class="member-upload-form"')+'</div>':'';
+  body+=memberSection('photographies','Photographies et documents',photos.length+' photographie(s) · '+documents.length+' document(s)',
+   (admin&&u.searchParams.get('media')==='ok'?'<div class="record-success">Les fichiers ont été enregistrés dans la fiche.</div>':'')+
+   '<div class="member-media-group"><h3>Photographies <span class="tag">'+photos.length+'</span></h3>'+photosGrid(photos,admin)+'</div>'+
+   (admin?'<div class="member-media-group"><h3>Documents et pièces justificatives <span class="tag">'+documents.length+'</span></h3>'+recordFiles(documents,'Aucun document enregistré sur cette fiche.')+'</div>':'')+importForm);
+  if(admin)body+=memberSection('compte','Administration du compte','Gestion de l’accès et de l’archivage du membre.','<div class="member-account-grid"><div><h3>Abonnement</h3><p>'+esc(m.expiry||'Non souscrit')+'</p></div><div><h3>Code de connexion</h3><p class="muted">Remplacer le code confidentiel du membre.</p>'+form(s,memberPath+'/code','','Générer un nouveau code')+'</div><div><h3>Archivage</h3><p class="muted">Conserver la fiche hors du registre actif.</p>'+form(s,memberPath+'/archive','','Archiver le membre','data-confirm="Archiver ce membre ?" class="member-archive-form"')+'</div></div>');
+  body+='</div>';
   return render(m.name,body);
  }
  if(mod==='cotisations'){
@@ -533,19 +606,44 @@ export default {async fetch(req,env){
     const title=pick(f,'title');assert(title,'Intitulé obligatoire');const mid=Number(f.get('member_id'))||null;if(mid)await getMember(mid);
     const pub=((isPublic&&!mid)||(mod==='faits'&&mid))?chk(f,'public'):0;
     const vals=[title,pick(f,'date'),pick(f,'location'),pick(f,'category'),pick(f,'description'),pick(f,'responsible'),pick(f,'status'),num(f,'amount'),mid,pub];
-    if(id==='nouveau')await run('INSERT INTO bk_records(module,title,date,location,category,description,responsible,status,amount,member_id,public) VALUES(?,?,?,?,?,?,?,?,?,?,?)',mod,...vals);
-    else await run('UPDATE bk_records SET title=?,date=?,location=?,category=?,description=?,responsible=?,status=?,amount=?,member_id=?,public=? WHERE module=? AND id=?',...vals,mod,id);
-    await audit(s,'Enregistrement '+mod,title);return go(base+'/'+mod);
+    // Validate every document before altering the record. Store R2 objects first
+    // and attach their metadata in a single D1 batch.
+    const prepared=await prepareRecordFiles(f), staged=[];
+    if(prepared.length)assert(env.city_r2,'R2 non configuré',503);
+    let rid=id,recordSaved=false;
+    try{
+     for(const item of prepared){await env.city_r2.put(item.id,item.bytes,{httpMetadata:{contentType:item.mime}});staged.push(item);}
+     if(id==='nouveau'){const saved=await run('INSERT INTO bk_records(module,title,date,location,category,description,responsible,status,amount,member_id,public) VALUES(?,?,?,?,?,?,?,?,?,?,?)',mod,...vals);rid=String(saved.meta.last_row_id);}
+     else await run('UPDATE bk_records SET title=?,date=?,location=?,category=?,description=?,responsible=?,status=?,amount=?,member_id=?,public=? WHERE module=? AND id=?',...vals,mod,id);
+     recordSaved=true;
+     if(staged.length)await db.batch(staged.map(item=>sql('INSERT INTO bk_media(id,record_id,title,filename,mime,bytes,shared) VALUES(?,?,?,?,?,?,0)',item.id,rid,item.name,item.name,item.mime,item.bytes.length)));
+    }catch(e){
+     // If metadata was not committed, remove only this request's unlinked R2 objects.
+     for(const item of staged){try{if(!await one('SELECT id FROM bk_media WHERE id=?',item.id))await env.city_r2.delete(item.id)}catch(cleanup){console.error('Nettoyage média :',cleanup.message)}}
+     if(recordSaved){console.error('Import dossier :',e.message);return go(base+'/'+mod+'/'+rid+'?import=error');}
+     throw e;
+    }
+    await audit(s,'Enregistrement '+mod,title);return go(base+'/'+mod+'/'+rid+(staged.length?'?import=ok':''));
    }
    const members=await all('SELECT id,name FROM bk_members WHERE archived=0 ORDER BY name');
-   return render(title,head(id==='nouveau'?'Nouveau dossier — '+title:'Modifier '+r.title)+card(form(s,path,'<div class="formgrid">'+field(modules[mod][1],'title',r.title,'text',true)+field('Date','date',r.date,'date')+field('Lieu','location',r.location)+field('Catégorie','category',r.category)+field('Responsable / source','responsible',r.responsible)+field('Statut','status',r.status)+field('Montant / budget (F CFA)','amount',r.amount||0,'number')+select('Membre concerné','member_id',[['','Aucun'],...members.map(m=>[m.id,m.name])],r.member_id||u.searchParams.get('member'))+'<div class="wide">'+field('Description, observations et détails','description',r.description,'textarea')+(isPublic?checked('Publier sur le site public (aucune donnée privée)','public',r.public):mod==='faits'?checked('Partager ce fait dans la fiche familiale autorisée','public',r.public):'')+'</div></div>')));
+   const existing=id==='nouveau'?[]:await all('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id WHERE m.record_id=? AND coalesce(fm.archived,0)=0 ORDER BY m.created DESC,m.id',id);
+   const back=base+'/'+mod+(id==='nouveau'?'':'/'+id);
+   const sharing=isPublic?checked('Publier sur le site public (aucune donnée privée)','public',r.public):mod==='faits'?checked('Partager ce fait dans la fiche familiale autorisée','public',r.public):'';
+   const identification='<div class="record-grid"><div class="record-span2">'+field(modules[mod][1]+' *','title',r.title,'text',true)+'</div>'+field('Date','date',r.date,'date')+field('Catégorie','category',r.category)+field('Lieu','location',r.location)+field('Statut','status',r.status)+'</div>';
+   const rattachement='<div class="record-grid">'+select('Membre concerné','member_id',[['','Aucun'],...members.map(m=>[m.id,m.name])],r.member_id||u.searchParams.get('member'))+field('Responsable / source','responsible',r.responsible)+field('Montant / budget (F CFA)','amount',r.amount||0,'number')+'</div>';
+   const observations=field('Description, observations et détails','description',r.description,'textarea')+(sharing?'<div class="record-sharing">'+sharing+'<small>Les pièces jointes restent privées et réservées au Super Administrateur.</small></div>':'');
+   const attachments='<div class="record-upload"><label for="record-documents">Sélectionner un ou plusieurs documents<input id="record-documents" name="documents" type="file" multiple accept=".pdf,.docx,.jpg,.jpeg,.png,.webp" data-record-files></label><p>PDF, Word (DOCX), JPEG, PNG ou WebP · 10 fichiers maximum · 10 Mo au total.</p><p class="record-selection" data-file-selection aria-live="polite">Aucun fichier sélectionné.</p></div>'+(existing.length?'<h3 class="existing-files-title">Documents déjà enregistrés ('+existing.length+')</h3>'+recordFiles(existing):'');
+   const fields=sectionForm('01','Identification du dossier','Renseignez les informations essentielles.',identification)+sectionForm('02','Rattachement et suivi','Indiquez le membre, la source et le montant éventuel.',rattachement)+sectionForm('03','Description et confidentialité','Consignez les faits, leurs circonstances et vos observations.',observations)+sectionForm('04','Documents justificatifs','Les fichiers sont conservés dans les archives sécurisées.',attachments);
+   return render(title,head(id==='nouveau'?'Nouveau dossier — '+title:'Modifier '+r.title,btn(back,'← Retour'))+'<div class="record-intro"><span class="tag">Registre administratif</span><p>Complétez les informations ci-dessous. Les champs marqués d’un astérisque sont obligatoires.</p></div><div class="card record-editor"><form method="post" enctype="multipart/form-data" action="'+esc(path)+'"><input type="hidden" name="csrf" value="'+esc(s.csrf)+'">'+fields+'<div class="record-footer"><span class="muted">Enregistrement sécurisé dans BOUAKRO DIGITAL</span><div class="actions">'+link(back,'Annuler','btn secondary')+'<button type="submit">Enregistrer le dossier</button></div></div></form></div>');
   }
   const conditions=admin?'':mod==='demandes'?' AND member_id=?':' AND public=1 AND member_id IS NULL';
   const params=!admin&&mod==='demandes'?[s.member_id]:[];
   if(id){
    const r=await one('SELECT * FROM bk_records WHERE module=? AND id=? AND archived=0'+conditions,mod,id,...params);assert(r,'Dossier introuvable',404);
    if(f){assert(admin&&sub==='archive','Action interdite',403);await run('UPDATE bk_records SET archived=1 WHERE id=? AND module=?',id,mod);await audit(s,'Archive '+mod,id);return go(base+'/'+mod)}
-   return render(r.title,head(r.title,admin?btn(base+'/'+mod+'/'+id+'/modifier','Modifier')+print:'')+card(detail([['Catégorie',r.category],['Date',r.date],['Lieu',r.location],['Responsable / source',r.responsible],['Statut',r.status],['Montant',cash(r.amount)]])+'<h3>Description</h3><p class="pre">'+esc(r.description)+'</p>'+(admin&&r.member_id?btn(base+'/population/'+r.member_id,'Fiche du membre'):''))+(admin?card('<div class="actions">'+btn('/admin/cotisations/nouveau?activity='+id,'Créer une cotisation Wave pour cette activité')+form(s,path+'/archive','','Archiver')+'</div>'):''));
+   const attachments=admin?await all('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id WHERE m.record_id=? AND coalesce(fm.archived,0)=0 ORDER BY m.created DESC,m.id',id):[];
+   const importMessage=u.searchParams.get('import')==='error'?'<div class="alert error">Le dossier a été enregistré, mais certaines pièces jointes n’ont pas pu être confirmées. Vérifiez la liste avant de réimporter.</div>':u.searchParams.get('import')==='ok'?'<div class="record-success">Dossier et documents enregistrés.</div>':'';
+   return render(r.title,head(r.title,admin?btn(base+'/'+mod+'/'+id+'/modifier','Modifier')+print:'')+(admin?importMessage:'')+card(detail([['Catégorie',r.category],['Date',r.date],['Lieu',r.location],['Responsable / source',r.responsible],['Statut',r.status],['Montant',cash(r.amount)]])+'<h3>Description</h3><p class="pre record-description">'+esc(r.description)+'</p>'+(admin&&r.member_id?btn(base+'/population/'+r.member_id,'Fiche du membre'):''))+(admin?card('<div class="record-detail-head"><div><h2>Documents justificatifs</h2><p class="muted">Pièces jointes privées · '+attachments.length+' document(s)</p></div>'+btn(base+'/'+mod+'/'+id+'/modifier','+ Ajouter des documents')+'</div>'+recordFiles(attachments)):'')+(admin?card('<div class="actions">'+btn('/admin/cotisations/nouveau?activity='+id,'Créer une cotisation Wave pour cette activité')+form(s,path+'/archive','','Archiver')+'</div>'):''));
   }
   const rows=await all('SELECT * FROM bk_records WHERE module=? AND archived=0 AND (title LIKE ? OR description LIKE ?)'+conditions+' ORDER BY date DESC,id DESC',mod,'%'+q+'%','%'+q+'%',...params);
   let summary='';if(mod==='tresorerie'){const sums=await one("SELECT coalesce(sum(CASE WHEN kind='contribution' THEN amount ELSE 0 END),0) cotisations,coalesce(sum(CASE WHEN kind!='contribution' THEN amount ELSE 0 END),0) abonnements FROM bk_payments WHERE status='confirmed'");summary=card('<h3>Encaissements Wave confirmés</h3>'+detail([['Cotisations communautaires',cash(sums.cotisations)],['Abonnements numériques',cash(sums.abonnements)],['Total',cash(sums.cotisations+sums.abonnements)]])+'<p>Les écritures manuelles ci-dessous sont distinctes des paiements Wave.</p>')}

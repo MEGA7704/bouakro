@@ -28,3 +28,9 @@ Migration additive, tableaux familiaux et liens, création de branche et biograp
 
 ## V1.3.1
 Format court automatique, unicité des codes créés, collision simulée, non-réattribution des codes courts réservés, ancien format compatible, renouvellement et invalidation des sessions, casse et vérification du nom, limitation par famille. Quatre scénarios d'intégration locaux réussis.
+
+## V1.3.2
+Tests locaux : formulaire en quatre sections et sélection de fichiers multiples, refus de faux PDF, enregistrement et rattachement R2/D1, consultation PDF, page DOCX, téléchargement avec nom original, confidentialité y compris accès direct, ajout ultérieur sans perte et blocage après archivage. Les cinq scénarios d'intégration réussissent. Vérification visuelle navigateur non réalisable dans cet environnement (exécutable Chromium absent).
+
+## V1.3.3
+Six scénarios passent : nouvelle structure de fiche, biographies existantes, import multiple de PDF/PNG/DOCX, refus de fichiers invalides et des lots excédant dix documents, compatibilité de l'ancien formulaire d'import, stockage et liens R2, consultation et téléchargement administratifs, partage des seules images choisies, refus de téléchargement explicite en tant que membre, refus d'accès aux documents privés et aux utilisateurs non autorisés. La vérification visuelle dans le navigateur reste à effectuer (Chromium absent dans l'environnement de test).
