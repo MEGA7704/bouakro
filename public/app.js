@@ -89,3 +89,21 @@ for(const f of document.querySelectorAll('.census-form form')){
   if(remove){const row=remove.closest('[data-census-relation-row]'),rows=row.parentElement;if(rows.children.length>1)row.remove();else row.querySelectorAll('input').forEach(x=>x.value='');}
  });
 }
+
+// Mise en forme de l'article historique : le serveur convertit ces balises
+// textuelles en HTML sûr, sans exécuter de code saisi dans l'éditeur.
+for(const toolbar of document.querySelectorAll('.history-editor-toolbar')){
+ const body=toolbar.parentElement.querySelector('textarea');
+ toolbar.addEventListener('click',e=>{
+  const button=e.target.closest('[data-history-format]');if(!button)return;
+  const start=body.selectionStart,end=body.selectionEnd,selected=body.value.slice(start,end);
+  let insert=selected;
+  if(button.dataset.historyFormat==='bold')insert='**'+(selected||'Texte en gras')+'**';
+  if(button.dataset.historyFormat==='heading')insert=(start&&body.value[start-1]!=='\n'?'\n':'')+'### '+(selected||'Sous-titre')+'\n';
+  if(button.dataset.historyFormat==='list')insert=(start&&body.value[start-1]!=='\n'?'\n':'')+(selected||'Élément de liste').split('\n').map(x=>'- '+x).join('\n')+'\n';
+  body.setRangeText(insert,start,end,'select');body.focus();
+ });
+}
+for(const editor of document.querySelectorAll('.history-editor form')){
+ editor.addEventListener('invalid',e=>{const section=e.target.closest('.history-editor-section');if(section)section.open=true;},true);
+}

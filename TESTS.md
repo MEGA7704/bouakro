@@ -80,3 +80,15 @@ Six scénarios passent : nouvelle structure de fiche, biographies existantes, im
 ## V1.3.12 — Présentation
 - Test automatisé : présence des 15 rubriques, ancres uniques, grille des 13 sections de saisie et conservation des champs uniques et conditionnels.
 - Contrôle manuel à effectuer sur le déploiement de prévisualisation : largeur des champs à 1440, 800 et 390 pixels, affichage des champs CMU, ajout/retrait de conjoints et enfants, navigation par le sommaire.
+
+## V1.3.13 — Histoire
+- Accès public à la page et 11 ancres uniques (introduction, neuf chapitres et conclusion).
+- Conservation des publications existantes et exclusion des publications privées/archivées.
+- Conservation des pages individuelles et des autres rubriques publiques.
+- Vérification manuelle après déploiement : lecture ordinateur/mobile, sommaire, tableau et impression.
+
+## V1.3.14 — Éditeur de l'histoire
+- Contrôler le texte original, les onze rubriques, le retrait de la note et la conservation du tableau.
+- Tester la page de gestion, le chargement du texte préexistant, la modification, la publication puis une deuxième modification après l'enregistrement initial en D1.
+- Vérifier les refus sans session, avec CSRF incorrect, champ obligatoire vide et version périmée. Vérifier que le HTML saisi est échappé.
+- À vérifier visuellement après déploiement : présentation justifiée, sommaire, boutons de mise en forme et édition sur mobile.

@@ -219,3 +219,15 @@ Limites de cette version : livre familial simplifié (impression navigateur, pas
 - Grille responsive : trois colonnes sur ordinateur, deux sur tablette, une sur mobile. Largeurs adaptées aux champs, alignements des contrôles et espaces homogènes.
 - Quinze rubriques numérotées, sommaire avec accès direct, formulaires de filiation, documents, suivi et déclaration réorganisés visuellement.
 - Aucune modification des données, des règles d'intégration, de l'accès administratif ou des migrations. Déployer les fichiers du dossier `public/` sur le projet Pages existant. Si la migration 0004 a déjà été appliquée, aucune requête SQL supplémentaire.
+
+## V1.3.13 — Histoire de Diabo
+- Ajout du document historique fourni par le responsable du projet à la page publique `/histoire`, avec introduction, neuf chapitres, sous-sections, tableau des limites historiques rapportées et conclusion.
+- Sommaire avec ancres, présentation responsive et styles d'impression. Les autres publications historiques validées restent affichées à la suite du document.
+- Le document est intégré dans le Worker (et non dans D1) : il ne s'ajoute pas en tant que fiche administrable et nécessite un redéploiement pour toute modification.
+- Le texte est présenté comme récit transmis, dont les dates et limites territoriales ne sont pas indépendamment vérifiées. Aucune migration SQL nouvelle.
+
+## V1.3.14 — Histoire : présentation et édition administrative
+- Présentation éditoriale justifiée, sommaire adapté à la largeur de l'écran, espacement des chapitres et tableau harmonisés. Suppression de la note d'avertissement ajoutée en V1.3.13.
+- Depuis le compte Super Administrateur : **Histoire → Modifier l'article**. Le titre, le sous-titre, les onze titres de rubrique et leurs contenus peuvent être modifiés séparément. Des outils de mise en forme (gras, sous-titre, liste) sont disponibles. Le contenu des tableaux utilise des lignes séparées par des barres verticales.
+- Le bouton **Enregistrer et publier** sauvegarde l'article dans la table D1 existante `bk_settings` sous la clé `bk:public:history-article`. Les modifications s'affichent sur `/histoire` et sont conservées lors des futurs redéploiements. Le document d'origine est préchargé tant qu'aucune édition n'a été enregistrée. Cette évolution remplace l'article statique de la V1.3.13.
+- Écriture réservée au compte Super Administrateur, CSRF, contrôle de concurrence, validation des tailles, échappement des textes et journalisation. Les publications historiques ordinaires restent indépendantes. Aucune nouvelle migration SQL n'est nécessaire sur une base déjà initialisée.
