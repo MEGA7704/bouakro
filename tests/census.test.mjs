@@ -184,3 +184,19 @@ test('V1.3.11 : quinze rubriques, listes dynamiques, CMU conditionnelle, fichier
  const withoutCMU=await modernPost({given_names:'Sans CMU',cmu:'Non',cmu_number:'INTERDIT',owns_farm_land:'Aucune',farm_land_location:'INTERDIT'});assert.equal(withoutCMU.status,200);
  const clean=JSON.parse(db.prepare("SELECT data FROM bk_census WHERE name='Kouakou Sans CMU'").get().data);assert.equal(clean.cmu_number,undefined);assert.equal(clean.farm_land_location,undefined);
 });
+
+test('Présentation du recensement : 15 rubriques navigables, grille et champs conditionnels préservés',async()=>{
+ const page=await req('/recensement');assert.equal(page.status,200);const html=await page.text();
+ assert.equal((html.match(/class="record-section census-section" id="census-section-\d+"/g)||[]).length,15);
+ for(let i=1;i<=15;i++){
+  assert.equal((html.match(new RegExp('id="census-section-'+i+'"','g'))||[]).length,1);
+  assert.match(html,new RegExp('href="#census-section-'+i+'"'));
+ }
+ assert.equal((html.match(/class="formgrid census-fields"/g)||[]).length,13);
+ assert.match(html,/class="census-cell census-wide"/);
+ assert.match(html,/class="census-cell census-file-cell/);
+ assert.match(html,/class="census-consent"/);
+ assert.match(html,/data-census-condition="cmu" data-census-value="Oui" hidden/);
+ assert.equal((html.match(/name="surname"/g)||[]).length,1);
+ assert.equal((html.match(/name="given_names"/g)||[]).length,1);
+});

@@ -214,3 +214,8 @@ Limites de cette version : livre familial simplifié (impression navigateur, pas
 - Maximum 10 fichiers toutes rubriques confondues (portrait inclus), 5 Mo par fichier, soit au maximum 50 Mo de pièces. PDF, DOCX, JPEG, PNG et WebP; le portrait doit être une image. Toutes les pièces sont facultatives. Les autres modules conservent leurs propres limites.
 - Les nouveaux champs et les fichiers sont soumis au contrôle administratif; les informations approuvées rejoignent la section administrative de la fiche individuelle. Le suivi public reste limité au statut et aux dates, sans informations personnelles. Les nouveaux fichiers restent privés.
 - Mise à jour additive : **aucune nouvelle migration SQL** si 0004 est déjà appliquée. Conserver bindings et secrets, redéployer le dossier public. Les tests utilisent D1/R2 simulés; vérifier les fichiers volumineux et les contrôles dans le site Cloudflare avant exploitation.
+
+## V1.3.12 — Présentation professionnelle de la page de recensement
+- Grille responsive : trois colonnes sur ordinateur, deux sur tablette, une sur mobile. Largeurs adaptées aux champs, alignements des contrôles et espaces homogènes.
+- Quinze rubriques numérotées, sommaire avec accès direct, formulaires de filiation, documents, suivi et déclaration réorganisés visuellement.
+- Aucune modification des données, des règles d'intégration, de l'accès administratif ou des migrations. Déployer les fichiers du dossier `public/` sur le projet Pages existant. Si la migration 0004 a déjà été appliquée, aucune requête SQL supplémentaire.

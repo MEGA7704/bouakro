@@ -76,3 +76,7 @@ Six scénarios passent : nouvelle structure de fiche, biographies existantes, im
 - 15 sections, valeurs modifiables par défaut, suppression des seuls champs publics non reconduits, maintien des informations historiques.
 - Contrôles serveur CMU, GPS, listes structurées et patrimoine; maximum 10 fichiers et 5 Mo par fichier; pièces identifiées par catégorie.
 - Validation administrative, intégration des déclarations et rapprochement du grand-parent via le parent, confidentialité des pièces et du suivi.
+
+## V1.3.12 — Présentation
+- Test automatisé : présence des 15 rubriques, ancres uniques, grille des 13 sections de saisie et conservation des champs uniques et conditionnels.
+- Contrôle manuel à effectuer sur le déploiement de prévisualisation : largeur des champs à 1440, 800 et 390 pixels, affichage des champs CMU, ajout/retrait de conjoints et enfants, navigation par le sommaire.
