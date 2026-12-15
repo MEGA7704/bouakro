@@ -14,6 +14,18 @@ if(path==='/login'&&fields&&!('login_csrf' in fields)){const login=await req('/?
 const headers={cookie};if(source!==null)headers.origin=source;let body;if(fields){body=new URLSearchParams(fields);headers['content-type']='application/x-www-form-urlencoded'}return worker.fetch(new Request(origin+path,{method:fields?'POST':'GET',headers,body}),env)}
 const csrf=async(path,cookie)=>{const r=await req(path,cookie);assert.equal(r.status,200);return (await r.text()).match(/name="csrf" value="([^"]+)"/)[1]};
 const ck=r=>r.headers.get('set-cookie').split(';')[0];
+// A new person is now always enrolled by a public census and a verified approval.
+const createCensused=async(admin,csrfToken,name,familyId)=>{
+ const family=db.prepare('SELECT * FROM bk_families WHERE id=?').get(familyId);
+ const page=await req('/recensement');const markup=await page.text(),token=markup.match(/name="census_csrf" value="([^"]+)"/)[1];
+ const submitted=await req('/recensement',ck(page),{census_csrf:token,name,head:family.head,sex:'Non précisé',residence:'Bouakro',declarant_type:'Pour moi-même',consent:'1'});
+ assert.equal(submitted.status,200,await submitted.clone().text());
+ const dossier=db.prepare('SELECT * FROM bk_census WHERE name=? ORDER BY created DESC').get(name);
+ assert.equal(dossier.status,'pending');
+ const decisions=Object.fromEntries(Object.keys(JSON.parse(dossier.data)).map(k=>['decision_'+k,'approved']));
+ return req('/admin/recensements/'+dossier.id,admin,{csrf:csrfToken,action:'approve',family_choice:String(familyId),member_choice:'new',family_consent:'1',...decisions});
+};
+
 test('Parcours de bout en bout : comptes, membres, relations, abonnements et cotisations',async()=>{
  const home=await req('/');assert.equal(home.status,200);const homeHtml=await home.text();assert.match(homeHtml,/Nom et prénoms du chef de famille/);assert.match(homeHtml,/chef-bouakro\.jpg/);assert.match(homeHtml,/chef-tenue-traditionnelle\.jpg/);assert.match(homeHtml,/KOUAKOU AMANI DENIS/);assert.match(await (await req('/?connexion=admin')).text(),/Adresse électronique/);
  assert.equal((await req('/admin/dashboard')).status,401);
@@ -27,15 +39,15 @@ test('Parcours de bout en bout : comptes, membres, relations, abonnements et cot
  failDashboardQuery=false;
  assert.equal((await req('/admin/familles',admin,{csrf:'bad',name:'Invalid',head:'Invalid'},null)).status,403);
  r=await req('/admin/familles',admin,{csrf:a,name:'Famille Test',head:'Chef Test'},null);assert.equal(r.status,303);
- const codes=[];for(const name of ['Parent Test','Enfant Test','Tiers Test']){r=await req('/admin/population/nouveau',admin,{csrf:a,name,family_id:'1',consent:'1',status:'Vivant'});assert.equal(r.status,200);codes.push((await r.text()).match(/<h2>([0-9]{3}BK[0-9]{4})<\/h2>/)[1])}
+ const codes=[];for(const name of ['Parent Test','Enfant Test','Tiers Test']){r=await createCensused(admin,a,name,1);assert.equal(r.status,200);codes.push((await r.text()).match(/<h2>([0-9]{3}BK[0-9]{4})<\/h2>/)[1])}
  assert.equal(new Set(codes).size,3);
  assert.equal(db.prepare('select count(*) n from bk_members').get().n,3);assert.match(await (await req('/admin/dashboard',admin)).text(),/Population<\/div><div class="stat">3<\/div>/);
  assert.equal((await req('/admin/population/1/relation',admin,{csrf:a,other:'2',kind:'enfant'})).status,303);
  assert.notEqual((await req('/admin/population/2/relation',admin,{csrf:a,other:'1',kind:'enfant'})).status,303);
  r=await req('/login','',{mode:'population',head:'Chef Test',code:codes[0]},null);assert.equal(r.status,303);const pop=ck(r),p=await csrf('/population/dashboard',pop);
- assert.equal((await req('/population/membres/1',pop)).status,403);
+ assert.equal((await req('/population/membres/1',pop)).status,200);
  assert.equal((await req('/population/paiements',pop,{csrf:p,kind:'monthly',reference:'WAVE_TEST_1'})).status,303);
- assert.equal((await req('/population/membres/1',pop)).status,403);
+ assert.equal((await req('/population/membres/1',pop)).status,200);
  assert.equal((await req('/admin/paiements/1',admin,{csrf:a,status:'confirmed',verified:'1'})).status,303);
  assert.equal((await req('/population/membres/1',pop)).status,200);
  assert.equal((await req('/population/membres/2',pop)).status,200);
@@ -359,7 +371,7 @@ test('Connexion Population : tolérance de saisie, aide, secret inchangé et con
  const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
  const a=await csrf('/admin/dashboard',admin);
  const famId=Number(db.prepare("INSERT INTO bk_families(name,head) VALUES(?,?)").run('Famille Connexion',"N’Guessan Kouamé-Jean").lastInsertRowid);
- const create=await req('/admin/population/nouveau',admin,{csrf:a,name:'Membre Connexion',family_id:String(famId),consent:'1',status:'Vivant'});
+ const create=await createCensused(admin,a,'Membre Connexion',famId);
  assert.equal(create.status,200);
  const creation=await create.text(),code=creation.match(/<h2>([0-9]{3}BK[0-9]{4})<\/h2>/)[1];
  assert.match(creation,/Nom du chef à saisir/);
@@ -372,7 +384,7 @@ test('Connexion Population : tolérance de saisie, aide, secret inchangé et con
  const pop=ck(response);
  assert.equal((await req('/population/dashboard',pop)).status,200);
  // A valid login does not remove subscription requirements or membership restrictions.
- assert.equal((await req('/population/membres/'+member.id,pop)).status,403);
+ assert.equal((await req('/population/membres/'+member.id,pop)).status,200);
  assert.equal((await req('/admin/population/'+member.id,pop)).status,403);
  assert.equal((await login('Un autre chef',code)).status,401);
  response=await login("N’Guessan Kouamé-Jean",'BK-M-000001');
@@ -408,7 +420,7 @@ test('Connexion par matricule et diagnostic administratif sans réinitialisation
  const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
  const a=await csrf('/admin/dashboard',admin);
  const famId=Number(db.prepare("INSERT INTO bk_families(name,head) VALUES(?,?)").run('Famille Diagnostic','Chef Diagnostic').lastInsertRowid);
- const created=await req('/admin/population/nouveau',admin,{csrf:a,name:'Membre Diagnostic',family_id:String(famId),consent:'1',status:'Vivant'});
+ const created=await createCensused(admin,a,'Membre Diagnostic',famId);
  assert.equal(created.status,200);
  const code=(await created.text()).match(/<h2>([0-9]{3}BK[0-9]{4})<\/h2>/)[1],m=db.prepare('SELECT id,code_hash FROM bk_members WHERE family_id=?').get(famId);
  const id='BK-M-'+String(m.id).padStart(6,'0'),login=(head,code)=>req('/login','',{mode:'population',head,code});
@@ -521,4 +533,84 @@ test('V1.3.15 : remplacement de l’ancien article D1 sans suppression de sa sau
   assert.equal(db.prepare('SELECT value FROM bk_settings WHERE key=?').get(old).value,previous);
   assert.equal(db.prepare('SELECT value FROM bk_settings WHERE key=?').get(current),undefined);
  }finally{db.prepare('DELETE FROM bk_settings WHERE key=?').run(old)}
+});
+
+test('V1.3.16 : inscription exclusivement par recensement, droits individuels et rectification/archivage',async()=>{
+ db.exec('DELETE FROM bk_rate');
+ const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD})),a=await csrf('/admin/dashboard',admin);
+ const familyId=Number(db.prepare("INSERT INTO bk_families(name,head) VALUES(?,?)").run('Famille Permissions','Chef Permissions').lastInsertRowid);
+ const count=db.prepare('SELECT count(*) n FROM bk_members').get().n;
+ assert.equal((await req('/admin/population/nouveau',admin)).headers.get('location'),'/recensement');
+ assert.equal((await req('/admin/population/nouveau',admin,{csrf:a,name:'Intrus',family_id:String(familyId)})).status,409);
+ assert.equal(db.prepare('SELECT count(*) n FROM bk_members').get().n,count);
+ const created=await createCensused(admin,a,'Recensé Permissions',familyId);
+ assert.equal(created.status,200,await created.clone().text());
+ const code=(await created.text()).match(/<h2>([0-9]{3}BK[0-9]{4})<\/h2>/)[1];
+ const m=db.prepare('SELECT * FROM bk_members WHERE family_id=?').get(familyId),d=db.prepare('SELECT * FROM bk_census WHERE member_id=?').get(m.id);
+ assert.equal(d.status,'approved');assert.ok(!m.expiry);
+ const login=await req('/login','',{mode:'population',head:refForTest(m.id),code});assert.equal(login.status,303);
+ const pop=ck(login),p=await csrf('/population/dashboard',pop),self='/population/mes-informations',permissions='/admin/population/'+m.id+'/permissions',dossier='/admin/recensements/'+d.id;
+ assert.equal((await req('/population/membres/'+m.id,pop)).status,200);
+ assert.equal((await req(self,pop)).status,200);
+ assert.equal((await req(self,pop,{csrf:p,phone:'0102030405'})).status,403);
+ assert.equal((await req('/admin/parametres/permissions',admin)).status,200);
+ assert.equal((await req('/admin/parametres/permissions',admin,{csrf:a,permission:'phone'})).status,303);
+ assert.equal((await req(permissions,admin)).status,200);
+ assert.equal((await req(self,pop,{csrf:p,phone:'0102030405'})).status,303);
+ assert.equal(db.prepare('SELECT phone FROM bk_members WHERE id=?').get(m.id).phone,'0102030405');
+ assert.equal((await req(self,pop,{csrf:p,name:'Nom interdit'})).status,403);
+ assert.equal((await req(self,pop,{csrf:p,phone:'0102030405',family_id:'1'})).status,403);
+ assert.equal((await req(permissions,pop,{csrf:p,permission:'residence'})).status,403);
+ assert.equal((await req(permissions,admin,{csrf:a,permission:'residence'})).status,303);
+ assert.equal((await req(self,pop,{csrf:p,phone:'0200000000'})).status,403);
+ assert.equal((await req(self,pop,{csrf:p,residence:'Diabo'})).status,303);
+ assert.equal(db.prepare('SELECT residence FROM bk_members WHERE id=?').get(m.id).residence,'Diabo');
+ assert.equal((await req(dossier+'/modifier',admin)).status,200);
+ assert.equal((await req(dossier+'/modifier',admin,{csrf:a,phone:'0700000000'})).status,303);
+ assert.equal(db.prepare('SELECT phone FROM bk_members WHERE id=?').get(m.id).phone,'0700000000');
+ assert.ok(db.prepare('SELECT value FROM bk_settings WHERE key=?').get('bk:census:original:'+d.id));
+ assert.match(await (await req(self,pop)).text(),/0700000000/);
+ assert.equal((await req(dossier+'/archive',admin,{csrf:a})).status,303);
+ assert.equal((await req(dossier,admin)).status,404);
+ assert.match(await (await req('/admin/archives',admin)).text(),/Recensé Permissions/);
+ assert.equal((await req('/admin/archives/'+d.id,admin,{csrf:a,type:'recensement'})).status,303);
+ assert.equal((await req(dossier,admin)).status,200);
+ assert.equal((await req('/admin/familles/'+familyId+'/archive',admin,{csrf:a})).status,409);
+ assert.equal((await req('/admin/population/'+m.id+'/archive',admin,{csrf:a})).status,303);
+ assert.equal((await req(self,pop)).status,401);
+ assert.equal((await req('/admin/familles/'+familyId+'/archive',admin,{csrf:a})).status,303);
+ assert.equal((await req('/admin/archives/'+m.id,admin,{csrf:a,type:'membre'})).status,400);
+ assert.equal((await req('/admin/archives/'+familyId,admin,{csrf:a,type:'famille'})).status,303);
+ assert.equal((await req('/admin/archives/'+m.id,admin,{csrf:a,type:'membre'})).status,303);
+ db.prepare('DELETE FROM bk_settings WHERE key=?').run('bk:profile:permissions:default');
+});
+function refForTest(id){return 'BK-M-'+String(id).padStart(6,'0')}
+
+test('V1.3.16 : gestion des fichiers, des cotisations, des paiements et de l’article principal',async()=>{
+ db.exec('DELETE FROM bk_rate');
+ const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD})),a=await csrf('/admin/dashboard',admin);
+ const member=db.prepare('SELECT id FROM bk_members WHERE archived=0 LIMIT 1').get();
+ const mid='a'.repeat(48);
+ db.prepare("INSERT INTO bk_media(id,member_id,title,filename,mime,bytes) VALUES(?,?,?,?,?,?)").run(mid,member.id,'Fichier test','test.pdf','application/pdf',20);
+ r2.set(mid,new Uint8Array([37,80,68,70,45]));
+ assert.equal((await req('/admin/gestion-media/'+mid,admin,{csrf:a,title:'Document corrigé'})).status,303);
+ assert.equal(db.prepare('SELECT title FROM bk_media WHERE id=?').get(mid).title,'Document corrigé');
+ assert.equal((await req('/admin/gestion-media/'+mid+'/archive',admin,{csrf:a})).status,303);
+ assert.equal((await req('/media/'+mid,admin)).status,404);
+ assert.equal((await req('/admin/archives/'+mid,admin,{csrf:a,type:'media'})).status,303);
+ assert.equal((await req('/media/'+mid,admin)).status,200);
+ const campaign=Number(db.prepare("INSERT INTO bk_campaigns(title,amount) VALUES('Collecte test',1000)").run().lastInsertRowid);
+ assert.equal((await req('/admin/cotisations/'+campaign+'/modifier',admin,{csrf:a,title:'Collecte corrigée',amount:'1500',target:'8000'})).status,303);
+ assert.equal(db.prepare('SELECT amount FROM bk_campaigns WHERE id=?').get(campaign).amount,1500);
+ const pay=Number(db.prepare("INSERT INTO bk_payments(member_id,kind,campaign_id,amount,reference) VALUES(?,'contribution',?,1500,'V1316-TEST')").run(member.id,campaign).lastInsertRowid);
+ assert.equal((await req('/admin/cotisations/'+campaign+'/supprimer',admin,{csrf:a})).status,409);
+ assert.equal((await req('/admin/paiements/'+pay+'/modifier',admin,{csrf:a,reference:'V1316-TEST-CORRIGE',note:'Correction'})).status,303);
+ assert.equal((await req('/admin/paiements/'+pay+'/supprimer',admin,{csrf:a})).status,303);
+ assert.equal((await req('/admin/cotisations/'+campaign+'/supprimer',admin,{csrf:a})).status,303);
+ const confirmed=db.prepare("SELECT id FROM bk_payments WHERE status='confirmed' LIMIT 1").get();
+ assert.equal((await req('/admin/paiements/'+confirmed.id+'/supprimer',admin,{csrf:a})).status,409);
+ assert.equal((await req('/admin/histoire/article/archiver',admin,{csrf:a})).status,303);
+ assert.doesNotMatch(await (await req('/histoire')).text(),/id="history-title"/);
+ assert.equal((await req('/admin/histoire/article/restaurer',admin,{csrf:a})).status,303);
+ assert.match(await (await req('/histoire')).text(),/id="history-title"/);
 });

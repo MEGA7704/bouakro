@@ -97,3 +97,11 @@ Six scénarios passent : nouvelle structure de fiche, biographies existantes, im
 - Comparaison de toutes les lignes non vides du document source et des titres/textes préchargés dans l'éditeur ; aucune reformulation ni omission.
 - Vérifier les huit ancres, les listes et le gras/italique, la persistance des modifications et l'absence des anciennes mentions.
 - Une édition précédemment enregistrée sous l'ancienne clé D1 est conservée mais ne masque pas le nouveau document.
+
+## V1.3.16 — Recensement unique et gestion
+- Blocage de l'ancienne création directe et validation depuis un dossier réel, distribution du code, origine de la fiche.
+- Contrôle des droits par défaut et par membre, modification de téléphone/résidence, absence d'abonnement pour la fiche personnelle, refus des champs et comptes non autorisés, révocation des permissions.
+- Téléchargement des documents propres validés, refus des documents rejetés, archivage/restauration.
+- Rectification d'un dossier approuvé et sauvegarde de la déclaration initiale, corbeille des dossiers et familles, révocation des sessions lors de l'archive du membre.
+- Modification et suppression d'une cotisation vide / déclaration de paiement en attente, refus de supprimer une cotisation liée à un paiement ou un paiement confirmé, archivage et republication de l'Histoire.
+- Vérifier visuellement après déploiement puis configurer les autorisations générales et individuelles sur de vrais comptes de test (aucune donnée personnelle réelle n'a servi aux tests).

@@ -45,7 +45,13 @@ test('Recensement public, contrôle par champ, documents privés, nouvelle famil
  assert.equal((await post(path,{action:'save',...fieldReview})).status,303);
  const checking=await track(trackingRef(father));assert.equal(checking.status,200);assert.match(await checking.text(),/En cours de vérification/);
  const approved=await post(path,{action:'approve',family_choice:'new',member_choice:'new',...fieldReview});
- assert.equal(approved.status,200,await approved.clone().text());assert.match(await approved.text(),/Identifiants de connexion Population/);
+ assert.equal(approved.status,200,await approved.clone().text());const firstCredentials=await approved.text();assert.match(firstCredentials,/Identifiants de connexion Population/);
+ const code=firstCredentials.match(/<h2>([0-9]{3}BK[0-9]{4})<\/h2>/)[1];
+ const populationLogin=await req('/'),populationHTML=await populationLogin.text();
+ const loginPop=await req('/login',ck(populationLogin),{mode:'population',head:'KOUAKOU PÈRE',code,login_csrf:token(populationHTML,'login_csrf')});assert.equal(loginPop.status,303);const owner=ck(loginPop);
+ const myInfo=await req('/population/mes-informations',owner);assert.equal(myInfo.status,200);const myHtml=await myInfo.text();assert.match(myHtml,/justif\.pdf/);assert.doesNotMatch(myHtml,/refuse\.pdf/);
+ const ownDoc=await req('/media/'+attached[0].id+'?download=1',owner);assert.equal(ownDoc.status,200);assert.match(ownDoc.headers.get('content-disposition'),/^attachment/);
+ assert.equal((await req('/media/'+attached[1].id+'?download=1',owner)).status,404);
  const imported=db.prepare('SELECT * FROM bk_census WHERE id=?').get(father.id);
  const valid=await track(trackingRef(father).replace('REC-',''));assert.equal(valid.status,200);const acceptedHTML=await valid.text();assert.match(acceptedHTML,/Recensement validé/);assert.doesNotMatch(acceptedHTML,/Kouakou Père|Agriculteur|justif\.pdf|BK-M-/);
  assert.equal(imported.status,'approved');assert.equal(db.prepare('SELECT profession FROM bk_members WHERE id=?').get(imported.member_id).profession,'');

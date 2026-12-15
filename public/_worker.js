@@ -164,7 +164,7 @@ const recordFileTypes={
 const fileSize=n=>Number(n)<1024*1024?Math.max(1,Math.round(Number(n)/1024))+' Ko':(Number(n)/(1024*1024)).toLocaleString('fr-FR',{maximumFractionDigits:2})+' Mo';
 const fileType=m=>m.mime==='application/pdf'?'PDF':m.mime.startsWith('image/')?m.mime.substring(6).toUpperCase():'WORD';
 const previewable=m=>m.mime==='application/pdf'||['image/jpeg','image/png','image/webp'].includes(m.mime);
-const fileLinks=m=>'<div class="record-file-actions"><a class="btn secondary" href="/media/'+esc(m.id)+'?view=1" target="_blank" rel="noopener noreferrer">Consulter ↗</a><a class="btn secondary" href="/media/'+esc(m.id)+'?download=1">Télécharger ↓</a></div>';
+const fileLinks=m=>'<div class="record-file-actions"><a class="btn secondary" href="/media/'+esc(m.id)+'?view=1" target="_blank" rel="noopener noreferrer">Consulter ↗</a><a class="btn secondary" href="/media/'+esc(m.id)+'?download=1">Télécharger ↓</a>'+btn('/admin/gestion-media/'+m.id,'Gérer')+'</div>';
 const recordFiles=(rows,empty='Aucun document joint à ce dossier.')=>rows.length?'<div class="record-files">'+rows.map(m=>'<article class="record-file"><span class="record-file-type">'+esc(fileType(m))+'</span><div class="record-file-info"><strong>'+esc(m.title||m.filename)+'</strong><small>'+esc(m.filename)+' · '+esc(fileSize(m.bytes))+'</small></div>'+fileLinks(m)+'</article>').join('')+'</div>':'<p class="record-empty">'+esc(empty)+'</p>';
 const memberSection=(id,title,subtitle,body,actions='')=>'<section id="'+esc(id)+'" class="card member-section"><div class="member-section-head"><div><h2>'+esc(title)+'</h2><p>'+esc(subtitle)+'</p></div>'+(actions?'<div class="actions member-section-actions">'+actions+'</div>':'')+'</div>'+body+'</section>';
 const memberDetails=entries=>'<dl class="member-details">'+entries.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(value===null||value===undefined||value===''?'—':value)+'</dd></div>').join('')+'</dl>';
@@ -198,7 +198,7 @@ const assert=(condition,msg,status=400)=>{if(!condition)throw new Err(msg,status
 const active=s=>s?.role==='admin'||!!(s?.expiry&&s.expiry>new Date().toISOString().slice(0,19).replace('T',' '));
 function shell(s,title,body,path){
  const admin=s.role==='admin', base=admin?'/admin':'/population';
- const nav=admin?{ 'Pilotage':[['dashboard','Tableau de bord'],['population','Population'],['recensements','Recensements'],['familles','Familles'],['genealogie','Généalogie']], 'Administration':Object.entries(modules).map(([k,v])=>[k,v[0]]), 'Finances et archives':[['cotisations','Cotisations Wave'],['paiements','Paiements'],['rapports','Rapports'],['parametres','Paramètres'],['archives','Corbeille'],['audit','Journal des opérations']]}:{'Mon espace':[['dashboard','Tableau de bord'],['profil','Mon profil'],['descendants','Mes descendants et conjoints'],['propositions','Propositions familiales'],['abonnement','Mon abonnement'],['cotisations','Cotisations Wave'],['paiements','Mes paiements'],['demandes','Mes demandes'],['evenements','Événements'],['projets','Projets'],['courriers','Communiqués']]};
+ const nav=admin?{ 'Pilotage':[['dashboard','Tableau de bord'],['population','Population'],['recensements','Recensements'],['familles','Familles'],['genealogie','Généalogie']], 'Administration':Object.entries(modules).map(([k,v])=>[k,v[0]]), 'Finances et archives':[['cotisations','Cotisations Wave'],['paiements','Paiements'],['rapports','Rapports'],['parametres','Paramètres'],['archives','Corbeille'],['audit','Journal des opérations']]}:{'Mon espace':[['dashboard','Tableau de bord'],['profil','Mon profil'],['mes-informations','Mes informations'],['descendants','Mes descendants et conjoints'],['propositions','Propositions familiales'],['abonnement','Mon abonnement'],['cotisations','Cotisations Wave'],['paiements','Mes paiements'],['demandes','Mes demandes'],['evenements','Événements'],['projets','Projets'],['courriers','Communiqués']]};
  const menu=Object.entries(nav).map(([g,items])=>'<h4>'+esc(g)+'</h4>'+items.map(([k,v])=>link(base+'/'+k,v,path.startsWith(base+'/'+k)?'active':'')).join('')).join('');
  return page(title,'<div class="shell"><aside>'+brand+menu+'</aside><div><header class="top"><button class="menu-toggle secondary" data-menu aria-label="Afficher ou masquer le menu" aria-expanded="true">☰</button>'+brand+'<div class="actions"><span class="muted">'+(admin?'Super Administrateur':esc(s.name))+'</span>'+form(s,'/logout','','Déconnexion')+'</div></header><main class="main">'+body+'</main><footer class="foot">BOUAKRO DIGITAL · Commune de Diabo · Espace '+(admin?'administratif':'privé')+'</footer></div></div>'+(!admin?'<div class="watermark" aria-hidden="true">'+esc(ref(s.member_id)+' • '+new Date().toISOString().slice(0,16))+'</div>':''),admin?'admin':'population');
 }
@@ -331,6 +331,42 @@ const censusReviewGroups=data=>{
 };
 const censusReviewFields=data=>censusReviewGroups(data).flatMap(g=>g[1]);
 const censusFullName=data=>data.surname&&data.given_names?[data.surname,data.given_names].join(' '):data.name||'';
+// V1.3.16 : permissions de modification du recensement (par membre).
+const profileGroups=[
+ ['contacts','Coordonnées',['phone','phone_secondary','email']],
+ ['residence','Résidence et adresse',['residence','region','department','commune','neighborhood','adresse','residency','arrival','arrival_reason','housing','gps']],
+ ['logement','Caractéristiques du logement',censusGroups[5][1].map(x=>x[0])],
+ ['etudes','Études et activité professionnelle',censusGroups[6][1].map(x=>x[0])],
+ ['menage','Situation matrimoniale et ménage',['marital','household','dependants']],
+ ['sante','Situation sanitaire et sociale',['disability','functional_difficulty','assistance_need','cmu','health_access','social_aid','vulnerability','social_support']],
+ ['communaute','Participation communautaire',censusGroups[8][1].map(x=>x[0])],
+ ['patrimoine','Situation foncière et patrimoniale',censusGroups[9][1].map(x=>x[0])],
+ ['urgence','Contact d’urgence',censusGroups[10][1].map(x=>x[0])],
+ ['besoins','Besoins et attentes',censusGroups[11][1].map(x=>x[0])]
+];
+const profileEligible=new Set(profileGroups.flatMap(x=>x[2]));
+const censusArchivePrefix='bk:census:archive:';
+const profilePermissionKey=id=>'bk:profile:permissions:'+id;
+const profileChangesKey=id=>'bk:profile:changes:'+id;
+const profileField=(def,value,required=false)=>{
+ const [k,l,t]=def;
+ if(Array.isArray(t))return select(l,k,[['','Non renseigné'],...t.map(x=>[x,x]),...(value&&!t.includes(value)?[[value,value+' (valeur existante)']]:[])],value);
+ return field(l+(t==='gps'?' (latitude, longitude)':t==='multi'?' (séparer les choix par ; )':t==='relations'?' (une personne par ligne, nom | matricule)':''),k,value,['textarea','multi','relations'].includes(t)?'textarea':['date','email','tel','number','year'].includes(t)?(t==='year'?'number':t):'text',required);
+};
+const readProfileValue=(f,def)=>{
+ const [k,l,t,required]=def,raw=String(f.get(k)||'').trim(),max=['textarea','relations','multi'].includes(t)?4000:250;
+ assert(raw.length<=max,'Champ trop long : '+l);
+ if(!raw)return '';
+ if(Array.isArray(t))assert(t.includes(raw),'Valeur invalide : '+l);
+ if(t==='date')assert(/^\d{4}-\d{2}-\d{2}$/.test(raw)&&!isNaN(Date.parse(raw))&&new Date(raw).toISOString().slice(0,10)===raw,'Date invalide : '+l);
+ if(t==='number')assert(/^\d+$/.test(raw)&&Number(raw)<=1000,'Nombre invalide : '+l);
+ if(t==='year')assert(/^\d{4}$/.test(raw)&&Number(raw)>=1900&&Number(raw)<=new Date().getUTCFullYear(),'Année invalide : '+l);
+ if(t==='email')assert(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw),'Adresse électronique invalide.');
+ if(t==='gps'){const m=raw.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);assert(m&&Math.abs(Number(m[1]))<=90&&Math.abs(Number(m[2]))<=180,'Coordonnées GPS invalides.');}
+ if(t==='multi'){const choices=[...new Set(raw.split(';').map(x=>x.trim()).filter(Boolean))];assert(choices.every(x=>censusNeeds.includes(x)),'Besoins prioritaires invalides.');return choices.join('; ');}
+ if(t==='relations'){const rows=raw.split(/[\n;]/).map(x=>x.trim()).filter(Boolean);assert(rows.length<=100&&rows.every(x=>{const [n,r,...rest]=x.split('|');return n.trim()&&n.length<=250&&!rest.length&&(!r||parseMatricule(r.trim()))}),'Liste familiale invalide.');return rows.join('\n');}
+ return raw;
+};
 const censusStates=[['pending','À vérifier'],['approved','Validée'],['refused','Rejetée']];
 const censusRef=id=>'REC-'+id.slice(0,12).toUpperCase();
 const censusName=v=>normalizeFamilyHead(v);
@@ -405,6 +441,7 @@ export default {async fetch(req,env){
  assert(db,'D1 non configurée. Appliquez le schéma SQL.',503);
  const token=req.headers.get('cookie')?.match(/(?:^|;\s*)bk_session=([a-f0-9]{48})(?:;|$)/)?.[1];
  if(token)s=await one('SELECT s.*,m.name,m.expiry FROM bk_sessions s LEFT JOIN bk_members m ON m.id=s.member_id WHERE token=? AND expires>? AND (s.role=\'admin\' OR m.archived=0)',await digest(token),Date.now());
+ if(s?.role==='population'&&!await one('SELECT m.id FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.id=? AND m.archived=0 AND f.archived=0',s.member_id))s=null;
  if(s?.role==='admin'){if(!env.CODE_PEPPER||!env.ADMIN_PASSWORD||!env.ADMIN_EMAIL||!s.csrf.startsWith(await adminSessionPrefix(env)))s=null;}
  let f=null;
  if(req.method==='POST'){
@@ -429,7 +466,7 @@ export default {async fetch(req,env){
  if(path==='/recensement'){
   const cookie=req.headers.get('cookie')?.match(/(?:^|;\s*)__Host-bk_census=([a-f0-9]{48})(?:;|$)/)?.[1];
   const newCookie=t=>'__Host-bk_census='+t+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=7200';
-  if(!f){const t=cookie||random();return html(page('Recensement',censusPublic(t)),200,{'set-cookie':newCookie(t)});}
+  if(!f){const t=cookie||random();const vals={...censusDefaults};if(s?.role==='admin'&&u.searchParams.get('famille')){const family=await one('SELECT name,head FROM bk_families WHERE id=? AND archived=0',u.searchParams.get('famille'));if(family)vals.head=family.head;}return html(page('Recensement',censusPublic(t,vals)),200,{'set-cookie':newCookie(t)});}
   assert(cookie&&equal(pick(f,'census_csrf'),cookie),'Formulaire expiré. Revenez à la page Recensement.',403);
   if(pick(f,'census_action')==='track'){
    // Separate throttling: a lookup never submits a new dossier or uses the submission quota.
@@ -443,7 +480,7 @@ export default {async fetch(req,env){
    if(!match)return renderTracking({reference:raw,error:'Saisissez un numéro d’enregistrement valide, au format REC- suivi de 12 caractères.'},400);
    const prefix=match[1].toLowerCase(),reference='REC-'+match[1];
    // Indexed primary-key range: never expose a full ID, name, documents or internal notes.
-   const rows=await all("SELECT status,created,reviewed,EXISTS(SELECT 1 FROM json_each(bk_census.decisions) WHERE value IN ('approved','refused')) AS checking FROM bk_census WHERE id>=? AND id<? LIMIT 2",prefix,prefix+'g');
+   const rows=await all("SELECT status,created,reviewed,EXISTS(SELECT 1 FROM json_each(bk_census.decisions) WHERE value IN ('approved','refused')) AS checking FROM bk_census WHERE id>=? AND id<? AND NOT EXISTS(SELECT 1 FROM bk_settings WHERE key='bk:census:archive:'||bk_census.id) LIMIT 2",prefix,prefix+'g');
    if(rows.length!==1)return renderTracking({reference,error:'Impossible de retrouver un dossier unique avec ce numéro. Vérifiez votre référence ou contactez la chefferie.'},404);
    return renderTracking({reference,row:rows[0]});
   }
@@ -570,8 +607,8 @@ export default {async fetch(req,env){
   const rows=parts[1]?await all('SELECT * FROM bk_records WHERE module=? AND id=? AND public=1 AND member_id IS NULL AND archived=0',parts[0],parts[1]):await all('SELECT * FROM bk_records WHERE module=? AND public=1 AND member_id IS NULL AND archived=0 ORDER BY id DESC LIMIT 100',parts[0]);
   const publications=rows.map(r=>card('<h2>'+link('/'+r.module+'/'+r.id,r.title)+'</h2><p class="muted">'+esc(r.date+' '+r.location)+'</p><p class="pre">'+esc(r.description)+'</p>')).join('');
   if(parts[0]==='histoire'&&!parts[1]){
-   const article=(await loadHistory()).data;
-   return html(page(article.title,publicHeader()+'<main class="public-content history-page">'+historyArticle(article)+(rows.length?'<section class="history-publications" aria-label="Autres publications historiques"><h2>Autres publications historiques</h2>'+publications+'</section>':'')+'</main>'));
+   const article=(await loadHistory()).data,hidden=await one('SELECT key FROM bk_settings WHERE key=?','bk:history:archived');
+   return html(page(article.title,publicHeader()+'<main class="public-content history-page">'+(hidden?head('Histoire de Diabo'):historyArticle(article))+(rows.length?'<section class="history-publications" aria-label="Autres publications historiques"><h2>Autres publications historiques</h2>'+publications+'</section>':'')+'</main>'));
   }
   return html(page(modules[parts[0]][0],publicHeader()+'<main class="public-content">'+head(modules[parts[0]][0])+(publications||card('Aucune publication disponible.'))+'</main>'));
  }
@@ -583,22 +620,96 @@ export default {async fetch(req,env){
   const custom=await all('SELECT * FROM bk_relation_types ORDER BY label');
   return [...baseTypes,...custom.flatMap(r=>[{code:r.code,category:'Autre',labels:[r.label,r.label,r.label],inverse:r.code+'_inverse'},{code:r.code+'_inverse',category:'Autre',labels:[r.inverse_label,r.inverse_label,r.inverse_label],inverse:r.code}])];
  };
+ const hasCensus=async mid=>!!(await one("SELECT id FROM bk_census WHERE member_id=? AND status='approved' LIMIT 1",mid));
+ const setting=async key=>(await one('SELECT value FROM bk_settings WHERE key=?',key))?.value;
+ const setSetting=(key,value)=>sql('INSERT INTO bk_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',key,JSON.stringify(value));
+ const profilePolicy=async mid=>{const own=await setting(profilePermissionKey(mid));const raw=own??await setting('bk:profile:permissions:default');let list=[];try{list=JSON.parse(raw||'[]')}catch{}return new Set(Array.isArray(list)?list.filter(x=>profileEligible.has(x)):[]);};
+ const approvedProfile=async mid=>{
+  const m=await getMember(mid),rows=await all("SELECT id,data,decisions,reviewed FROM bk_census WHERE member_id=? AND status='approved' AND NOT EXISTS(SELECT 1 FROM bk_settings WHERE key='bk:census:archive:'||bk_census.id) ORDER BY reviewed,created,id",mid);
+  const data={};for(const r of rows){const d=censusJSON(r.data),dec=censusJSON(r.decisions);for(const [k,v] of Object.entries(d))if(dec[k]==='approved')data[k]=v;}
+  Object.assign(data,censusJSON(await setting(profileChangesKey(mid))));
+  const details=censusJSON((await one('SELECT data FROM bk_member_details WHERE member_id=?',mid))?.data);
+  for(const [,k] of extendedFields)if(Object.prototype.hasOwnProperty.call(details,k))data[k]=details[k];
+  for(const [,k] of memberFields)if(m[k]!==undefined)data[k]=m[k]??'';
+  // Identité administrative et famille sont toujours lues dans le registre officiel.
+  data.name=m.name;data.head=m.head;data.family_name=m.family;
+  return {m,rows,data};
+ };
  const allowed=async i=>{
   if(admin)return true;
+  if(Number(i)===s.member_id&&await hasCensus(i))return true;
   if(!active(s))return false;
   if(Number(i)===s.member_id)return true;
   const r=await one("WITH RECURSIVE d(id) AS (SELECT ? UNION SELECT r.child FROM bk_relations r JOIN d ON r.parent=d.id WHERE r.kind='parent') SELECT m.id FROM bk_members m WHERE m.id=? AND m.archived=0 AND m.consent=1 AND (m.id IN (SELECT id FROM d) OR EXISTS(SELECT 1 FROM bk_relations WHERE kind='conjoint' AND ((parent=? AND child=m.id) OR (child=? AND parent=m.id))))",s.member_id,i,s.member_id,s.member_id);
   return !!r;
  };
  if(parts[0]==='media'){
-  const m=await one('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_records r ON r.id=m.record_id WHERE m.id=? AND coalesce(fm.archived,0)=0 AND (m.record_id IS NULL OR r.archived=0)',parts[1]);assert(m,'Fichier introuvable',404);
+  const m=await one('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_records r ON r.id=m.record_id WHERE m.id=? AND coalesce(fm.archived,0)=0 AND NOT EXISTS(SELECT 1 FROM bk_settings WHERE key=\'bk:media:archive:\'||m.id) AND (m.record_id IS NULL OR r.archived=0)',parts[1]);assert(m,'Fichier introuvable',404);
   const download=u.searchParams.get('download')==='1',view=u.searchParams.get('view')==='1';
-  assert(admin||(!m.record_id&&!download&&m.member_id&&m.shared&&await allowed(m.member_id)&&m.mime.startsWith('image/')),'Accès non autorisé',403);
+  const ownApproved=!admin&&m.member_id===s.member_id&&!!await one("SELECT f.id FROM bk_census_files f JOIN bk_census c ON c.id=f.census_id WHERE f.id=? AND c.member_id=? AND c.status='approved' AND json_extract(c.decisions,'$.file_'||f.id)='approved' AND NOT EXISTS(SELECT 1 FROM bk_settings WHERE key='bk:census:archive:'||c.id)",m.id,s.member_id);
+  assert(admin||ownApproved||(!m.record_id&&!download&&m.member_id&&m.shared&&await allowed(m.member_id)&&m.mime.startsWith('image/')),'Accès non autorisé',403);
   assert(env.city_r2,'R2 non configuré',503);const obj=await env.city_r2.get(m.id);assert(obj,'Fichier manquant',404);
   if(admin&&view&&!download&&!previewable(m))return render(m.title,head('Document joint')+card('<h2>'+esc(m.title)+'</h2>'+detail([['Nom du fichier',m.filename],['Format',fileType(m)],['Taille',fileSize(m.bytes)]])+'<p class="muted">Ce format nécessite une application compatible pour consulter son contenu. Téléchargez le fichier pour l’ouvrir dans Word ou LibreOffice.</p>'+btn('/media/'+m.id+'?download=1','Télécharger le document')));
-  return new Response(obj.body,{headers:{...headers,'content-type':m.mime,'content-disposition':downloadDisposition(m,download||!previewable(m)||(m.mime==='application/pdf'&&!view))}});
+  return new Response(obj.body,{headers:{...headers,'content-type':m.mime,'content-disposition':downloadDisposition(m,ownApproved||download||!previewable(m)||(m.mime==='application/pdf'&&!view))}});
  }
  assert(parts[0]===s.role,'Accès interdit',403);
+ if(path==='/admin/parametres/permissions'||(admin&&mod==='population'&&id&&sub==='permissions')){
+  assert(admin,'Accès réservé au Super Administrateur',403);
+  const target=mod==='population'?await getMember(id):null,key=target?profilePermissionKey(target.id):'bk:profile:permissions:default';
+  const inherit=target&&await setting(key)===undefined;
+  const effective=target?await profilePolicy(target.id):new Set(JSON.parse(await setting(key)||'[]'));
+  if(f){
+   const requested=f.getAll('permission').map(String);assert(requested.every(x=>profileEligible.has(x)),'Permission invalide');
+   if(target&&chk(f,'inherit'))await run('DELETE FROM bk_settings WHERE key=?',key);
+   else await setSetting(key,[...new Set(requested)]).run();
+   await audit(s,'Permissions de modification',target?target.id:'défaut');return go(path+'?saved=1');
+  }
+  const groups=profileGroups.map(([k,label,keys])=>'<section class="card profile-policy-group"><h2>'+esc(label)+'</h2>'+keys.map(key=>{const d=censusFields.find(x=>x[0]===key);return '<label class="profile-permission"><input name="permission" type="checkbox" value="'+esc(key)+'" '+(effective.has(key)?'checked':'')+'> '+esc(d?.[1]||key)+'</label>'}).join('')+'</section>').join('');
+  return render('Permissions de modification',head(target?'Autorisations · '+target.name:'Autorisations par défaut',btn(target?'/admin/population/'+target.id:'/admin/parametres','Retour'))+(u.searchParams.get('saved')?'<div class="record-success">Permissions enregistrées.</div>':'')+'<p>Les champs cochés peuvent être modifiés par le membre. L’identité officielle, les pièces justificatives et la filiation restent contrôlées par la chefferie.</p>'+form(s,path,(target?card(checked('Appliquer les autorisations par défaut à ce membre','inherit',inherit)):'')+'<div class="profile-policy-grid">'+groups+'</div>','Enregistrer les permissions'));
+ }
+ if(path==='/population/mes-informations'||(admin&&mod==='population'&&id&&sub==='donnees-recensement')){
+  assert((admin&&parts[0]==='admin')||(!admin&&path==='/population/mes-informations'),'Accès interdit',403);
+  const mid=admin?Number(id):s.member_id,{m,rows,data}=await approvedProfile(mid);
+  assert(!m.family_archived,'Famille archivée',403);
+  if(!admin)assert(await hasCensus(mid),'Cette fiche ne provient pas encore d’un recensement validé. Contactez la chefferie.',403);
+  const policy=admin?profileEligible:await profilePolicy(mid);
+  if(f){
+   const changes={...censusJSON(await setting(profileChangesKey(mid)))},changed={};
+   for(const [k,l,t] of censusFields){
+    if(!f.has(k))continue;
+    assert(policy.has(k),'Modification non autorisée : '+l,403);
+    const raw=String(f.get(k)||'').trim();if(raw===String(data[k]??''))continue;
+    const value=readProfileValue(f,[k,l,t]);
+    if(k==='residence')assert(value,'Le lieu de résidence est obligatoire.');
+    if(value!==String(data[k]??'')){changes[k]=value;changed[k]=value;}
+   }
+   // Refuse injected official or unknown fields, rather than silently applying them.
+   for(const k of f.keys())assert(['csrf'].includes(k)||policy.has(k),'Champ non autorisé',403);
+   const cols=memberFields.map(x=>x[1]).filter(k=>Object.prototype.hasOwnProperty.call(changed,k));
+   const extKeys=extendedFields.map(x=>x[1]).filter(k=>Object.prototype.hasOwnProperty.call(changed,k));
+   const statements=[setSetting(profileChangesKey(mid),changes)];
+   if(cols.length)statements.push(sql('UPDATE bk_members SET '+cols.map(k=>k+'=?').join(',')+' WHERE id=?',...cols.map(k=>changed[k]),mid));
+   if(extKeys.length){const old=censusJSON((await one('SELECT data FROM bk_member_details WHERE member_id=?',mid))?.data);for(const k of extKeys)old[k]=changed[k];statements.push(sql('INSERT INTO bk_member_details(member_id,data) VALUES(?,?) ON CONFLICT(member_id) DO UPDATE SET data=excluded.data',mid,JSON.stringify(old)));}
+   await db.batch(statements);await audit(s,'Actualisation des données personnelles',mid+' : '+Object.keys(changed).join(', '));return go(path+'?saved=1');
+  }
+  const sections=censusGroups.map(([title,defs])=>card('<h2>'+esc(title)+'</h2><div class="formgrid profile-data">'+defs.filter(d=>d[2]!=='file').map(d=>policy.has(d[0])?profileField(d,data[d[0]]??''):'<div class="profile-readonly"><strong>'+esc(d[1])+'</strong><p class="pre">'+esc(data[d[0]]||'Non renseigné')+'</p></div>').join('')+'</div>')).join('');
+  const ownFiles=await all("SELECT m.id,m.title,m.filename,m.bytes FROM bk_media m JOIN bk_census_files f ON f.id=m.id JOIN bk_census c ON c.id=f.census_id WHERE c.member_id=? AND m.member_id=? AND c.status='approved' AND json_extract(c.decisions,'$.file_'||f.id)='approved' AND NOT EXISTS(SELECT 1 FROM bk_settings WHERE key='bk:census:archive:'||c.id OR key='bk:media:archive:'||m.id)",mid,mid);
+  const filesCard=card('<h2>Mes pièces justificatives validées</h2>'+table(['Nom','Taille','Action'],ownFiles.map(x=>[esc(x.title||x.filename),esc(fileSize(x.bytes)),btn('/media/'+x.id+'?download=1','Télécharger')])));
+  return render('Données du recensement',head(admin?'Données du recensement · '+m.name:'Mes informations de recensement',btn(admin?'/admin/population/'+mid:'/population/dashboard','Retour'))+(u.searchParams.get('saved')?'<div class="record-success">Vos modifications ont été enregistrées.</div>':'')+card(detail([['Nom complet',m.name],['Matricule',ref(mid)],['Famille',m.family],['Origine de la fiche',rows.length?'Recensement validé':'Dossier historique']])+(!admin?'<p>Seuls les champs autorisés par la chefferie sont modifiables.</p>':''))+(policy.size?form(s,path,sections,'Enregistrer les modifications'):sections)+filesCard);
+ }
+ if(admin&&mod==='gestion-media'&&id){
+  const media=await one('SELECT * FROM bk_media WHERE id=?',id),censusFile=await one('SELECT * FROM bk_census_files WHERE id=?',id);
+  assert(media||censusFile,'Document introuvable',404);
+  const back=censusFile?'/admin/recensements/'+censusFile.census_id:media.member_id?'/admin/population/'+media.member_id:media.record_id?'/admin/'+((await one('SELECT module FROM bk_records WHERE id=?',media.record_id))?.module||'documents')+'/'+media.record_id:'/admin/documents';
+  if(f){
+   if(sub==='archive'){await setSetting('bk:media:archive:'+id,{date:new Date().toISOString()}).run();await audit(s,'Archivage document',id);return go(back);}
+   assert(!sub,'Action inconnue');const title=pick(f,'title',260);assert(title,'Titre obligatoire');const ops=[];
+   if(media)ops.push(sql('UPDATE bk_media SET title=? WHERE id=?',title,id));
+   if(censusFile)ops.push(sql('UPDATE bk_census_files SET filename=? WHERE id=?',title,id));
+   await db.batch(ops);await audit(s,'Modification document',id);return go(back);
+  }
+  return render('Gérer le document',head('Gérer le document',btn(back,'Retour'))+card(form(s,path,field('Titre / nom affiché','title',media?.title||censusFile.filename,'text',true),'Enregistrer')+form(s,path+'/archive','','Supprimer (corbeille)','data-confirm="Archiver le fichier sans supprimer sa copie de sauvegarde ?"')));
+ }
  if(mod==='recensements'){
   assert(admin&&parts[0]==='admin','Accès réservé au Super Administrateur.',403);
   const root='/admin/recensements';
@@ -611,7 +722,7 @@ export default {async fetch(req,env){
   const reconcile=async(familyId,apply=false,onlyId=null)=>{
    const allMembers=await all('SELECT m.id,m.name,m.birth,m.sex,m.family_id FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.archived=0 AND f.archived=0');
    const members=allMembers.filter(m=>m.family_id===familyId);
-   const allDossiers=await all("SELECT id,member_id,data,decisions,family_id FROM bk_census WHERE status='approved' ORDER BY created,id");
+   const allDossiers=await all("SELECT id,member_id,data,decisions,family_id FROM bk_census WHERE status='approved' AND NOT EXISTS(SELECT 1 FROM bk_settings WHERE key='bk:census:archive:'||bk_census.id) ORDER BY created,id");
    const dossiers=allDossiers.filter(x=>x.family_id===familyId);
    const declarationsByMember=new Map();
    for(const r of allDossiers){const list=declarationsByMember.get(r.member_id)||[];list.push(...relationNames(approvedData(censusJSON(r.data),censusJSON(r.decisions))));declarationsByMember.set(r.member_id,list);}
@@ -696,15 +807,49 @@ export default {async fetch(req,env){
    assert(!f,'Action invalide');
    const filter=u.searchParams.get('status')||'', needle=q.trim().toLowerCase(), p=Math.max(1,Math.min(100000,Number(u.searchParams.get('page'))||1));
    assert(states.some(([v])=>v===filter),'Filtre invalide');
-   const rows=await all("SELECT id,name,head,status,created,member_id FROM bk_census WHERE (?='' OR status=?) AND (lower(name) LIKE ? OR lower(head) LIKE ? OR id LIKE ? OR lower('REC-'||substr(id,1,12)) LIKE ?) ORDER BY created DESC,id DESC LIMIT 51 OFFSET ?",filter,filter,'%'+needle+'%','%'+needle+'%','%'+needle+'%','%'+needle+'%', (p-1)*50);
-   const counts=await all('SELECT status,COUNT(*) n FROM bk_census GROUP BY status');
+   const rows=await all("SELECT id,name,head,status,created,member_id FROM bk_census WHERE NOT EXISTS(SELECT 1 FROM bk_settings WHERE key='bk:census:archive:'||bk_census.id) AND (?='' OR status=?) AND (lower(name) LIKE ? OR lower(head) LIKE ? OR id LIKE ? OR lower('REC-'||substr(id,1,12)) LIKE ?) ORDER BY created DESC,id DESC LIMIT 51 OFFSET ?",filter,filter,'%'+needle+'%','%'+needle+'%','%'+needle+'%','%'+needle+'%', (p-1)*50);
+   const counts=await all("SELECT status,COUNT(*) n FROM bk_census WHERE NOT EXISTS(SELECT 1 FROM bk_settings WHERE key='bk:census:archive:'||bk_census.id) GROUP BY status");
    const pg=n=>root+'?'+new URLSearchParams({status:filter,q,page:String(n)});
    return render('Recensements',head('Recensements de la population',btn('/recensement','Formulaire public'))+'<div class="cards">'+censusStates.map(([k,l])=>'<a class="card dashboard-stat" href="'+root+'?status='+k+'"><div class="muted">'+esc(l)+'</div><div class="stat">'+(counts.find(x=>x.status===k)?.n||0)+'</div></a>').join('')+'</div>'+card('<form method="get" class="search">'+field('Nom, chef de famille ou référence','q',q)+select('Statut','status',states,filter)+'<button>Rechercher</button></form>'+table(['Référence','Personne','Chef de famille déclaré','Date','Statut','Action'],rows.slice(0,50).map(r=>[esc(censusRef(r.id)),esc(r.name),esc(r.head),esc(r.created),esc(labelStatus(r.status)),btn(root+'/'+r.id,'Consulter')]))+'<div class="actions">'+(p>1?btn(pg(p-1),'Précédent'):'')+(rows.length>50?btn(pg(p+1),'Suivant'):'')+'</div>'));
   }
   assert(/^[a-f0-9]{64}$/.test(id),'Dossier introuvable',404);
-  const dossier=await one('SELECT * FROM bk_census WHERE id=?',id);assert(dossier,'Dossier introuvable',404);
-  const docs=await all('SELECT * FROM bk_census_files WHERE census_id=? ORDER BY filename,id',id);
+  const dossier=await one('SELECT * FROM bk_census WHERE id=?',id);assert(dossier&&!await setting(censusArchivePrefix+id),'Dossier introuvable ou archivé',404);
+  const docs=await all('SELECT * FROM bk_census_files WHERE census_id=? AND NOT EXISTS(SELECT 1 FROM bk_settings WHERE key=\'bk:media:archive:\'||bk_census_files.id) ORDER BY filename,id',id);
   const data=censusJSON(dossier.data), previous=censusJSON(dossier.decisions), pathD=root+'/'+id;
+  if(sub==='archive'){
+   assert(f,'Action invalide',405);
+   await setSetting(censusArchivePrefix+id,{date:new Date().toISOString(),name:dossier.name}).run();await audit(s,'Archivage recensement',id);return go(root);
+  }
+  if(sub==='modifier'){
+   const defs=censusReviewFields(data),pending=dossier.status==='pending';
+   if(f){
+    const next={...data},decisions={...previous},changed={};
+    for(const def of defs){
+     const [k,l,t]=def;if(!f.has(k))continue;const raw=String(f.get(k)||'').trim();
+     if(raw===String(data[k]||''))continue;
+     const val=readProfileValue(f,def);changed[k]=val;
+     if(val){next[k]=val;decisions[k]=pending?'pending':dossier.status==='approved'?'approved':'refused';}else{delete next[k];delete decisions[k];}
+    }
+    assert(censusFullName(next)&&next.head,'Nom complet et chef de famille obligatoires.');
+    assert(!next.birth||next.birth<=new Date().toISOString().slice(0,10),'Date de naissance future.');
+    assert(!next.identity_issue||!next.identity_expiry||next.identity_issue<=next.identity_expiry,'Dates de pièce d’identité incohérentes.');
+    const statements=[sql('INSERT OR IGNORE INTO bk_settings(key,value) VALUES(?,?)','bk:census:original:'+id,JSON.stringify({data,decisions:previous})),sql('UPDATE bk_census SET name=?,head=?,data=?,decisions=? WHERE id=?',censusFullName(next),next.head,JSON.stringify(next),JSON.stringify(decisions),id)];
+    if(dossier.status==='approved'&&dossier.member_id){
+     const mid=dossier.member_id,updates={...changed};
+     if(['surname','given_names','name'].some(k=>k in changed))updates.name=censusFullName(next);
+     const cols=memberFields.map(x=>x[1]).filter(k=>k in updates&&!['death','burial'].includes(k));
+     if(cols.length)statements.push(sql('UPDATE bk_members SET '+cols.map(k=>k+'=?').join(',')+' WHERE id=?',...cols.map(k=>updates[k]),mid));
+     const extra=censusJSON((await one('SELECT data FROM bk_member_details WHERE member_id=?',mid))?.data);
+     const ext=extendedFields.map(x=>x[1]).filter(k=>k in changed);
+     if(ext.length){for(const k of ext)extra[k]=changed[k];statements.push(sql('INSERT INTO bk_member_details(member_id,data) VALUES(?,?) ON CONFLICT(member_id) DO UPDATE SET data=excluded.data',mid,JSON.stringify(extra)));}
+     // A correction takes precedence over an earlier member update. Family assignment and links are handled separately.
+     const overlay=censusJSON(await setting(profileChangesKey(mid)));for(const k of Object.keys(changed))delete overlay[k];statements.push(setSetting(profileChangesKey(mid),overlay));
+    }
+    await db.batch(statements);await audit(s,'Rectification recensement',id+' : '+Object.keys(changed).join(', '));return go(pathD);
+   }
+   const inputs=censusReviewGroups(data).map(([title,defs])=>card('<h2>'+esc(title)+'</h2><div class="formgrid">'+defs.map(def=>profileField(def,data[def[0]]||'')).join('')+'</div>')).join('');
+   return render('Rectifier le recensement',head('Rectifier '+censusFullName(data),btn(pathD,'Retour'))+card('<p>Les corrections d’un dossier validé sont reportées dans les champs correspondants de la fiche. Les liens de parenté et le rattachement à la famille se corrigent séparément depuis Population et Généalogie. L’original est conservé.</p>')+form(s,path,inputs,'Enregistrer les corrections'));
+  }
   if(sub==='document'){
    assert(!f&&parts.length===5,'Action invalide');
    const m=docs.find(x=>x.id===parts[4]);assert(m,'Document introuvable',404);
@@ -758,7 +903,7 @@ export default {async fetch(req,env){
     }else statements.push(sql('UPDATE bk_census SET family_id=? WHERE id=?',chosen.id,id));
     if(newMember){
      const cols=Object.keys(simple);
-     statements.push(sql('INSERT INTO bk_members(family_id,'+cols.join(',')+',status,consent,code_hash) SELECT family_id,'+cols.map(()=>'?').join(',')+",'Vivant',0,? FROM bk_census WHERE id=?",...Object.values(simple),hash,id));
+     statements.push(sql('INSERT INTO bk_members(family_id,'+cols.join(',')+',status,consent,code_hash) SELECT family_id,'+cols.map(()=>'?').join(',')+",'Vivant',?,? FROM bk_census WHERE id=?",...Object.values(simple),chk(f,'family_consent'),hash,id));
     }else {
      const cols=Object.keys(simple);statements.push(sql('UPDATE bk_members SET '+cols.map(k=>k+'=?').join(',')+' WHERE id=?',...Object.values(simple),existing.id));
     }
@@ -778,11 +923,11 @@ export default {async fetch(req,env){
   }
   const pending=dossier.status==='pending';
   const rows=censusReviewGroups(data).map(([title,fields])=>{const filled=fields.filter(([k])=>data[k]);return filled.length?'<section class="census-review-section"><h2>'+esc(title)+'</h2>'+table(['Information','Déclaration','Décision'],filled.map(([k,l])=>[esc(l),'<div class="pre">'+esc(data[k])+(k==='birth'?'<small> · Âge calculé : '+esc(age(data.birth))+'</small>':'')+'</div>',pending?pickDecision(k,previous):esc(labelStatus(previous[k]||'pending'))]))+'</section>':''}).join('');
-  const attachments='<section class="census-review-section"><h2>Documents transmis</h2>'+table(['Fichier','Taille','Document','Décision'],docs.map(m=>[esc((m.kind==='portrait'?'Portrait : ':'')+m.filename),esc(fileSize(m.bytes)),btn(pathD+'/document/'+m.id,'Ouvrir / télécharger'),pending?pickDecision('file_'+m.id,previous):esc(labelStatus(previous['file_'+m.id]||'pending'))]))+'</section>';
-  let body=head('Recensement · '+censusRef(id),btn(root,'Tous les dossiers')+print)+card('<h2>'+esc(censusFullName(data))+'</h2>'+detail([['Chef déclaré',data.head],['Statut',labelStatus(dossier.status)],['Déposé le',dossier.created],['Traité le',dossier.reviewed]])+(dossier.member_id?btn('/admin/population/'+dossier.member_id,'Fiche du membre')+btn('/admin/familles/'+dossier.family_id,'Famille rattachée'):''));
+  const attachments='<section class="census-review-section"><h2>Documents transmis</h2>'+table(['Fichier','Taille','Document','Décision'],docs.map(m=>[esc((m.kind==='portrait'?'Portrait : ':'')+m.filename),esc(fileSize(m.bytes)),btn(pathD+'/document/'+m.id,'Ouvrir / télécharger')+btn('/admin/gestion-media/'+m.id,'Gérer'),pending?pickDecision('file_'+m.id,previous):esc(labelStatus(previous['file_'+m.id]||'pending'))]))+'</section>';
+  let body=head('Recensement · '+censusRef(id),btn(root,'Tous les dossiers')+btn(pathD+'/modifier','Modifier la déclaration')+print)+card('<h2>'+esc(censusFullName(data))+'</h2>'+detail([['Chef déclaré',data.head],['Statut',labelStatus(dossier.status)],['Déposé le',dossier.created],['Traité le',dossier.reviewed]])+(dossier.member_id?btn('/admin/population/'+dossier.member_id,'Fiche du membre')+btn('/admin/familles/'+dossier.family_id,'Famille rattachée'):''));
   if(pending){
    const autoMember=suggestedFamily&&data.birth?candidates.filter(m=>m.family_id===suggestedFamily.id&&m.birth===data.birth):[];
-   body+=card('<form method="post" action="'+pathD+'" class="census-review"><input type="hidden" name="csrf" value="'+esc(s.csrf)+'"><div class="actions census-review-tools"><button type="button" class="secondary" data-census-decision="approved">Tout valider</button><button type="button" class="secondary" data-census-decision="refused">Tout rejeter</button><button type="button" class="secondary" data-census-decision="pending">Tout remettre à vérifier</button></div>'+rows+attachments+'<section class="census-review-section"><h2>Rattachement familial proposé</h2><p>'+esc(suggestedFamily?'Correspondance détectée : '+suggestedFamily.name+' — '+suggestedFamily.head:suggested.length?'Plusieurs familles possibles : choisissez après vérification.':'Aucune famille correspondante : vous pouvez créer une nouvelle famille.')+'</p>'+select('Famille à rattacher','family_choice',[['','Choisir une famille'],...families.map(x=>[x.id,x.name+' — '+x.head]),['new','Créer une nouvelle famille']],suggestedFamily?.id||(!suggested.length?'new':''))+select('Fiche individuelle','member_choice',[['','Choisir après vérification'],...candidates.map(x=>[x.id,x.name+' · '+(x.birth||'Date inconnue')+' · '+x.family+' · '+ref(x.id)]),['new','Créer un nouveau membre']],autoMember.length===1?autoMember[0].id:candidates.length?'':'new')+'<p class="muted">Les liens déclarés et validés sont rapprochés sur les noms complets uniques. Entre familles, le matricule concordant ou une déclaration réciproque validée est exigé. Les homonymes et conflits restent à vérifier. Les grands-parents sont rapprochés uniquement par le parent intermédiaire vérifié.</p>'+field('Note administrative / motif du rejet','note',dossier.note,'textarea')+'<div class="actions"><button name="action" value="save" class="secondary">Enregistrer les décisions</button><button name="action" value="approve" data-confirm="Intégrer définitivement les données approuvées au registre ?">Valider et intégrer</button><button name="action" value="refuse" class="danger" data-confirm="Rejeter définitivement tout ce dossier ?">Rejeter le dossier</button></div></section></form>');
+   body+=card('<form method="post" action="'+pathD+'" class="census-review"><input type="hidden" name="csrf" value="'+esc(s.csrf)+'"><div class="actions census-review-tools"><button type="button" class="secondary" data-census-decision="approved">Tout valider</button><button type="button" class="secondary" data-census-decision="refused">Tout rejeter</button><button type="button" class="secondary" data-census-decision="pending">Tout remettre à vérifier</button></div>'+rows+attachments+'<section class="census-review-section"><h2>Rattachement familial proposé</h2><p>'+esc(suggestedFamily?'Correspondance détectée : '+suggestedFamily.name+' — '+suggestedFamily.head:suggested.length?'Plusieurs familles possibles : choisissez après vérification.':'Aucune famille correspondante : vous pouvez créer une nouvelle famille.')+'</p>'+select('Famille à rattacher','family_choice',[['','Choisir une famille'],...families.map(x=>[x.id,x.name+' — '+x.head]),['new','Créer une nouvelle famille']],suggestedFamily?.id||(!suggested.length?'new':''))+select('Fiche individuelle','member_choice',[['','Choisir après vérification'],...candidates.map(x=>[x.id,x.name+' · '+(x.birth||'Date inconnue')+' · '+x.family+' · '+ref(x.id)]),['new','Créer un nouveau membre']],autoMember.length===1?autoMember[0].id:candidates.length?'':'new')+'<p class="muted">Les liens déclarés et validés sont rapprochés sur les noms complets uniques. Entre familles, le matricule concordant ou une déclaration réciproque validée est exigé. Les homonymes et conflits restent à vérifier. Les grands-parents sont rapprochés uniquement par le parent intermédiaire vérifié.</p>'+field('Note administrative / motif du rejet','note',dossier.note,'textarea')+'<div class="actions"><button name="action" value="save" class="secondary">Enregistrer les décisions</button>'+checked('Autoriser la consultation familiale (consentement vérifié)','family_consent',0)+'<button name="action" value="approve" data-confirm="Intégrer définitivement les données approuvées au registre ?">Valider et intégrer</button><button name="action" value="refuse" class="danger" data-confirm="Rejeter définitivement tout ce dossier ?">Rejeter le dossier</button></div></section></form>');
   }else{
    body+=card(rows+attachments+detail([['Note administrative',dossier.note]]));
    if(dossier.status==='approved'){
@@ -790,7 +935,7 @@ export default {async fetch(req,env){
     body+=card('<h2>Rapprochement des liens familiaux</h2>'+table(['Nom déclaré','Lien','Résultat'],messages.map(([,n,k,m])=>[esc(n),esc(k),esc(m)]))+form(s,pathD,'<input type="hidden" name="action" value="reconcile">','Relancer le rapprochement'));
    }
   }
-  return render('Dossier de recensement',body);
+  return render('Dossier de recensement',body+card(form(s,pathD+'/archive','<p>Retirer ce dossier de la liste et du suivi public. La fiche membre déjà intégrée demeure au registre.</p>','Supprimer (corbeille)','data-confirm="Archiver ce dossier de recensement ?"')));
  }
 
  if(mod==='dashboard'){
@@ -818,11 +963,17 @@ export default {async fetch(req,env){
    const notice=failed.length?'<div class="alert" role="status"><strong>Certains indicateurs n’ont pas pu être calculés.</strong><p>'+esc(failed.map(r=>r.title).join(', '))+'</p><p>Les autres registres restent accessibles. Vérifiez les journaux Cloudflare Pages et la structure D1. Aucun chiffre indisponible n’est remplacé par zéro.</p></div>':'';
    const tiles=figures.slice(0,6).map(r=>'<a class="card dashboard-stat" href="/admin/'+r.route+'"><div class="muted">'+esc(r.title)+'</div><div class="stat">'+(r.ok?esc(r.n.toLocaleString('fr-FR')):unavailable)+'</div><small>Voir le registre →</small></a>').join('');
    const finances=figures.slice(6).map(r=>card('<h3>'+esc(r.title)+'</h3><div class="price">'+(r.ok?esc(cash(r.n)):unavailable)+'</div>'+link('/admin/'+r.route,'Consulter le registre →'))).join('');
-   return render('Tableau de bord',head('Tableau de bord',btn('/admin/population/nouveau','+ Ajouter un membre'))+notice+'<div class="cards">'+tiles+'</div><div class="grid">'+finances+'</div>'+card('<h2>Accès rapides</h2><div class="actions">'+btn('/admin/recensements','Recensements à contrôler')+btn('/admin/familles','Familles')+btn('/admin/population','Population')+btn('/admin/cotisations','Cotisations Wave')+btn('/admin/paiements','Paiements')+'</div>'));
+   return render('Tableau de bord',head('Tableau de bord',btn('/admin/population/nouveau','+ Recenser une personne'))+notice+'<div class="cards">'+tiles+'</div><div class="grid">'+finances+'</div>'+card('<h2>Accès rapides</h2><div class="actions">'+btn('/admin/recensements','Recensements à contrôler')+btn('/admin/familles','Familles')+btn('/admin/population','Population')+btn('/admin/cotisations','Cotisations Wave')+btn('/admin/paiements','Paiements')+'</div>'));
   }
-  return render('Mon espace',head('Bienvenue, '+s.name)+card('<h2>Votre abonnement</h2><p>'+ (active(s)?'Actif jusqu’au '+esc(s.expiry):'Aucun abonnement actif')+'</p>'+btn('/population/abonnement','Gérer mon abonnement'))+'<div class="grid">'+[['profil','Ma fiche'],['descendants','Ma famille'],['cotisations','Participer aux activités'],['demandes','Mes demandes']].map(([k,v])=>card('<h3>'+esc(v)+'</h3>'+btn(base+'/'+k,'Consulter'))).join('')+'</div>');
+  return render('Mon espace',head('Bienvenue, '+s.name)+card('<h2>Votre abonnement</h2><p>'+ (active(s)?'Actif jusqu’au '+esc(s.expiry):'Aucun abonnement actif')+'</p>'+btn('/population/abonnement','Gérer mon abonnement'))+'<div class="grid">'+[['profil','Ma fiche'],['mes-informations','Mes informations'],['descendants','Ma famille'],['cotisations','Participer aux activités'],['demandes','Mes demandes']].map(([k,v])=>card('<h3>'+esc(v)+'</h3>'+btn(base+'/'+k,'Consulter'))).join('')+'</div>');
  }
  // Registre familial étendu. Toutes les requêtes de gestion sont réservées au superadministrateur.
+ if(admin&&mod==='familles'&&id&&sub==='archive'){
+  assert(f,'Action invalide',405);
+  assert(await one('SELECT id FROM bk_families WHERE id=? AND archived=0',id),'Famille introuvable',404);
+  assert(!(await one('SELECT id FROM bk_members WHERE family_id=? AND archived=0 LIMIT 1',id)),'Archivez ou rattachez d’abord les membres actifs à une autre famille.',409);
+  await run('UPDATE bk_families SET archived=1 WHERE id=?',id);await audit(s,'Archivage famille',id);return go('/admin/familles');
+ }
  if(mod==='familles'&&admin&&id&&id!=='nouveau'&&sub!=='modifier'){
   const fam=await one('SELECT * FROM bk_families WHERE id=? AND archived=0',id);assert(fam,'Famille introuvable',404);
   const root=base+'/familles/'+id, section=sub||'accueil', item=parts[4], action=parts[5];
@@ -849,23 +1000,24 @@ export default {async fetch(req,env){
    const tiles=[['Membres',members.length,''],['Hommes',members.filter(m=>/^(m|masculin|homme)$/i.test(m.sex)).length,'hommes'],['Femmes',members.filter(m=>/^(f|féminin|feminin|femme)$/i.test(m.sex)).length,'femmes'],['Vivants',members.filter(m=>m.status==='Vivant').length,'vivants'],['Décédés',members.filter(m=>m.status==='Décédé').length,'decedes'],['Mineurs',members.filter(m=>m.status==='Vivant'&&m.birth&&parseInt(age(m.birth,m.death))<18).length,'mineurs'],['Adultes',members.filter(m=>m.status==='Vivant'&&m.birth&&parseInt(age(m.birth,m.death))>=18).length,'adultes']];
    const tile=([l,n,k])=>'<a class="card dashboard-stat" href="'+root+'/membres'+(k?'?filtre='+k:'')+'"><div class="muted">'+l+'</div><div class="stat">'+n+'</div><small>Consulter →</small></a>';
    const legacy=await all("SELECT r.*,m.name FROM bk_records r JOIN bk_members m ON m.id=r.member_id WHERE m.family_id=? AND m.archived=0 AND r.archived=0 AND r.module IN ('faits','evenements') ORDER BY r.date DESC LIMIT 10",id);
-   const photo=await all("SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_members p ON p.id=m.member_id WHERE (fm.family_id=? OR (fm.family_id IS NULL AND p.family_id=? AND p.archived=0)) AND coalesce(fm.archived,0)=0 AND m.mime LIKE 'image/%' ORDER BY m.created DESC LIMIT 6",id,id);
-   return wrap('Tableau de bord familial','<div class="cards">'+tiles.map(tile).join('')+'<a class="card dashboard-stat" href="'+root+'/branches"><div class="muted">Branches</div><div class="stat">'+branches.length+'</div></a><a class="card dashboard-stat" href="'+root+'/arbre"><div class="muted">Générations renseignées</div><div class="stat">'+generations.length+'</div></a></div>'+card('<h2>Présentation</h2>'+detail([['Quartier',fam.neighborhood],['Contact',fam.contact]])+'<p class="pre record-description">'+esc(fam.history||'Histoire à documenter')+'</p>')+'<div class="grid">'+card('<h2>Anniversaires à venir</h2>'+table(['Membre','Jour / mois'],birthdays.map(m=>[memberLink(m.id),esc(m.birth.slice(5))])))+card('<h2>Événements à venir</h2>'+rowsEntries(entries.filter(r=>r.kind==='evenement'&&r.date>=new Date().toISOString().slice(0,10)).reverse().slice(0,5)))+'</div>'+card('<h2>Dernières inscriptions</h2>'+listMembers([...members].sort((a,b)=>b.id-a.id).slice(0,5)))+card('<h2>Dernières archives familiales</h2>'+rowsEntries(entries.slice(0,8))+table(['Date','Registre villageois existant'],legacy.map(r=>[esc(r.date),link(base+'/'+r.module+'/'+r.id,r.title)])))+card('<h2>Dernières photographies</h2><div class="grid gallery">'+photo.map(m=>'<a href="/media/'+esc(m.id)+'"><img src="/media/'+esc(m.id)+'" alt="'+esc(m.title)+'"></a>').join('')+'</div>'),btn(root+'/modifier','Modifier la famille')+print);
+   const photo=await all("SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_members p ON p.id=m.member_id WHERE (fm.family_id=? OR (fm.family_id IS NULL AND p.family_id=? AND p.archived=0)) AND coalesce(fm.archived,0)=0 AND NOT EXISTS(SELECT 1 FROM bk_settings WHERE key=\'bk:media:archive:\'||m.id) AND m.mime LIKE 'image/%' ORDER BY m.created DESC LIMIT 6",id,id);
+   return wrap('Tableau de bord familial','<div class="cards">'+tiles.map(tile).join('')+'<a class="card dashboard-stat" href="'+root+'/branches"><div class="muted">Branches</div><div class="stat">'+branches.length+'</div></a><a class="card dashboard-stat" href="'+root+'/arbre"><div class="muted">Générations renseignées</div><div class="stat">'+generations.length+'</div></a></div>'+card('<h2>Présentation</h2>'+detail([['Quartier',fam.neighborhood],['Contact',fam.contact]])+'<p class="pre record-description">'+esc(fam.history||'Histoire à documenter')+'</p>')+'<div class="grid">'+card('<h2>Anniversaires à venir</h2>'+table(['Membre','Jour / mois'],birthdays.map(m=>[memberLink(m.id),esc(m.birth.slice(5))])))+card('<h2>Événements à venir</h2>'+rowsEntries(entries.filter(r=>r.kind==='evenement'&&r.date>=new Date().toISOString().slice(0,10)).reverse().slice(0,5)))+'</div>'+card('<h2>Dernières inscriptions</h2>'+listMembers([...members].sort((a,b)=>b.id-a.id).slice(0,5)))+card('<h2>Dernières archives familiales</h2>'+rowsEntries(entries.slice(0,8))+table(['Date','Registre villageois existant'],legacy.map(r=>[esc(r.date),link(base+'/'+r.module+'/'+r.id,r.title)])))+card('<h2>Dernières photographies</h2><div class="grid gallery">'+photo.map(m=>'<a href="/media/'+esc(m.id)+'"><img src="/media/'+esc(m.id)+'" alt="'+esc(m.title)+'"></a>').join('')+'</div>'),btn(root+'/modifier','Modifier la famille')+print+form(s,root+'/archive','','Supprimer (corbeille)','data-confirm="Archiver cette famille ?"'));
   }
   if(section==='membres'){
    assert(!f,'Action invalide');const filter=u.searchParams.get('filtre')||'', branch=Number(u.searchParams.get('branche'))||0;
    const assignments=await all('SELECT member_id,branch_id FROM bk_member_details WHERE branch_id IN (SELECT id FROM bk_family_branches WHERE family_id=?)',id);
    const filters={hommes:m=>/^(m|masculin|homme)$/i.test(m.sex),femmes:m=>/^(f|féminin|feminin|femme)$/i.test(m.sex),vivants:m=>m.status==='Vivant',decedes:m=>m.status==='Décédé',mineurs:m=>m.status==='Vivant'&&m.birth&&parseInt(age(m.birth,m.death))<18,adultes:m=>m.status==='Vivant'&&m.birth&&parseInt(age(m.birth,m.death))>=18};
    const rows=members.filter(m=>match(m.name,m.profession,m.status)&&(!filters[filter]||filters[filter](m))&&(!branch||assignments.some(a=>a.member_id===m.id&&a.branch_id===branch)));
-   return wrap('Membres de la famille',card('<form method="get" class="formgrid">'+field('Recherche','q',q)+select('Filtre','filtre',[['','Tous'],...Object.keys(filters).map(k=>[k,k])],filter)+select('Branche','branche',[['','Toutes'],...branchOpts.slice(1)],branch)+'<button>Filtrer</button></form>'+listMembers(rows)),btn(base+'/population/nouveau?family='+id,'+ Ajouter un membre')+print);
+   return wrap('Membres de la famille',card('<form method="get" class="formgrid">'+field('Recherche','q',q)+select('Filtre','filtre',[['','Tous'],...Object.keys(filters).map(k=>[k,k])],filter)+select('Branche','branche',[['','Toutes'],...branchOpts.slice(1)],branch)+'<button>Filtrer</button></form>'+listMembers(rows)),btn(base+'/population/nouveau?family='+id,'+ Recenser une personne')+print);
   }
   if(section==='branches'){
    const b=item&&item!=='nouveau'?branches.find(x=>String(x.id)===item):{};assert(b,'Branche introuvable',404);
+   if(f&&action==='supprimer'){assert(b.id,'Branche introuvable');assert(!await one('SELECT member_id FROM bk_member_details WHERE branch_id=? LIMIT 1',b.id)&&!await one('SELECT id FROM bk_family_entries WHERE branch_id=? LIMIT 1',b.id)&&!await one('SELECT media_id FROM bk_family_media WHERE branch_id=? LIMIT 1',b.id),'Retirez ou rattachez les données de cette branche avant de la supprimer.',409);await run('DELETE FROM bk_family_branches WHERE id=? AND family_id=?',b.id,id);await audit(s,'Suppression branche',b.id);return go(root+'/branches');}
    if(f){const name=pick(f,'name');assert(name,'Nom obligatoire');const vals=[name,pick(f,'reference'),validMember('ancestor_id'),validMember('responsible_id'),pick(f,'history',100000)];
     if(item&&item!=='nouveau')await run('UPDATE bk_family_branches SET name=?,reference=?,ancestor_id=?,responsible_id=?,history=? WHERE id=? AND family_id=?',...vals,item,id);
     else await run('INSERT INTO bk_family_branches(name,reference,ancestor_id,responsible_id,history,family_id) VALUES(?,?,?,?,?,?)',...vals,id);
     await audit(s,'Branche familiale',id);return go(root+'/branches')}
-   if(item)return wrap('Branche familiale',card(form(s,path,'<div class="formgrid">'+field('Nom','name',b.name,'text',true)+field('Référence','reference',b.reference)+select('Ancêtre','ancestor_id',memberOpts,b.ancestor_id)+select('Responsable','responsible_id',memberOpts,b.responsible_id)+field('Histoire et description','history',b.history,'textarea')+'</div>'))+(b.id?card(btn(root+'/membres?branche='+b.id,'Membres de cette branche')+(b.ancestor_id?btn(base+'/genealogie/'+b.ancestor_id,'Arbre de la branche'):'')):''));
+   if(item)return wrap('Branche familiale',card(form(s,path,'<div class="formgrid">'+field('Nom','name',b.name,'text',true)+field('Référence','reference',b.reference)+select('Ancêtre','ancestor_id',memberOpts,b.ancestor_id)+select('Responsable','responsible_id',memberOpts,b.responsible_id)+field('Histoire et description','history',b.history,'textarea')+'</div>'))+(b.id?card(btn(root+'/membres?branche='+b.id,'Membres de cette branche')+(b.ancestor_id?btn(base+'/genealogie/'+b.ancestor_id,'Arbre de la branche'):'')+form(s,root+'/branches/'+b.id+'/supprimer','','Supprimer la branche','data-confirm="Supprimer uniquement une branche sans données rattachées ?"')):''));
    return wrap('Branches familiales',card(table(['Branche','Référence','Ancêtre','Responsable'],branches.map(b=>[link(root+'/branches/'+b.id,b.name),esc(b.reference),memberLink(b.ancestor_id),memberLink(b.responsible_id)]))),btn(root+'/branches/nouveau','+ Nouvelle branche')+print);
   }
   if(['faits','evenements','documents','chronologie'].includes(section)){
@@ -895,7 +1047,7 @@ export default {async fetch(req,env){
   }
   if(section==='galerie'){
    const entries=await entryRows(), eid=Number(u.searchParams.get('entree'))||0;
-   const media=await all("SELECT m.*,fm.album,fm.date,fm.location,fm.description,fm.persons,fm.entry_id,fm.branch_id,fm.archived AS hidden FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_members p ON p.id=m.member_id WHERE (fm.family_id=? OR (fm.family_id IS NULL AND p.family_id=? AND p.archived=0)) AND coalesce(fm.archived,0)=0 ORDER BY m.created DESC",id,id);
+   const media=await all("SELECT m.*,fm.album,fm.date,fm.location,fm.description,fm.persons,fm.entry_id,fm.branch_id,fm.archived AS hidden FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_members p ON p.id=m.member_id WHERE (fm.family_id=? OR (fm.family_id IS NULL AND p.family_id=? AND p.archived=0)) AND coalesce(fm.archived,0)=0 AND NOT EXISTS(SELECT 1 FROM bk_settings WHERE key=\'bk:media:archive:\'||m.id) ORDER BY m.created DESC",id,id);
    if(f){
     assert(env.city_r2,'R2 non configuré',503);
     const mid=validMember('member_id'),bid=validBranch('branch_id'),entry=Number(f.get('entry_id'))||null;assert(!entry||entries.some(r=>r.id===entry),'Archive hors de la famille');
@@ -927,7 +1079,7 @@ export default {async fetch(req,env){
   }
   if(section==='recherche'){
    assert(!f,'Action invalide');const entries=await entryRows();
-   const files=await all("SELECT m.id,m.title,fm.album,fm.description,fm.persons FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_members p ON p.id=m.member_id WHERE (fm.family_id=? OR (fm.family_id IS NULL AND p.family_id=? AND p.archived=0)) AND coalesce(fm.archived,0)=0",id,id);
+   const files=await all("SELECT m.id,m.title,fm.album,fm.description,fm.persons FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_members p ON p.id=m.member_id WHERE (fm.family_id=? OR (fm.family_id IS NULL AND p.family_id=? AND p.archived=0)) AND coalesce(fm.archived,0)=0 AND NOT EXISTS(SELECT 1 FROM bk_settings WHERE key=\'bk:media:archive:\'||m.id)",id,id);
    const details=await all('SELECT d.member_id,d.data FROM bk_member_details d JOIN bk_members p ON p.id=d.member_id WHERE p.family_id=? AND p.archived=0',id);
    return wrap('Recherche dans la famille',card(search(q))+ (q?card('<h2>Membres</h2>'+listMembers(members.filter(m=>match(m.name,m.profession,m.biography,details.find(d=>d.member_id===m.id)?.data))))+card('<h2>Branches</h2>'+table(['Nom','Référence'],branches.filter(b=>match(b.name,b.reference,b.history)).map(b=>[link(root+'/branches/'+b.id,b.name),esc(b.reference)])))+card('<h2>Faits, événements et archives</h2>'+rowsEntries(entries.filter(r=>match(r.title,r.description,r.data,r.location,r.category))))+card('<h2>Médias</h2>'+table(['Titre','Album'],files.filter(m=>match(m.title,m.album,m.description,m.persons)).map(m=>[link(root+'/galerie/'+m.id,m.title),esc(m.album)]))):card('Saisissez un nom, un événement, un lieu ou un mot-clé.')));
   }
@@ -939,7 +1091,7 @@ export default {async fetch(req,env){
     await audit(s,'Export liste familiale',id);return new Response('\uFEFF'+csv,{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="famille-'+id+'.csv"'}});
    }
    const entries=await entryRows(), bios=await all('SELECT d.* FROM bk_member_details d JOIN bk_members m ON m.id=d.member_id WHERE m.family_id=? AND m.archived=0',id);
-   const bookPhotos=await all("SELECT m.id,m.title FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_members p ON p.id=m.member_id WHERE (fm.family_id=? OR (fm.family_id IS NULL AND p.family_id=? AND p.archived=0)) AND coalesce(fm.archived,0)=0 AND m.mime LIKE 'image/%' ORDER BY m.created DESC",id,id);
+   const bookPhotos=await all("SELECT m.id,m.title FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_members p ON p.id=m.member_id WHERE (fm.family_id=? OR (fm.family_id IS NULL AND p.family_id=? AND p.archived=0)) AND coalesce(fm.archived,0)=0 AND NOT EXISTS(SELECT 1 FROM bk_settings WHERE key=\'bk:media:archive:\'||m.id) AND m.mime LIKE 'image/%' ORDER BY m.created DESC",id,id);
    return wrap(item==='livre'?'Livre de famille':'Rapports de famille',card('<div class="actions">'+btn(root+'/rapports/csv','Exporter la liste (CSV / Excel)')+btn(root+'/rapports/livre','Livre de famille')+print+'</div><p class="muted">Choisissez le format A4 ou A5, l’orientation et le PDF dans la boîte d’impression du navigateur.</p>')+(item==='livre'?card('<div class="book-cover"><span class="mark">B</span><p class="eyebrow">Mémoire et transmission</p><h1>'+esc(fam.name)+'</h1><p>BOUAKRO DIGITAL · Livre familial</p><p>'+esc(new Date().toLocaleDateString('fr-FR'))+'</p></div>')+card('<h2>Sommaire</h2><p>1. Histoire · 2. Branches · 3. Biographies · 4. Chronologie · 5. Photographies</p><h2>Préface</h2><p>Ce livre conserve la mémoire de la famille pour les générations présentes et futures.</p><h2>Histoire de la famille</h2><p class="pre">'+esc(fam.history)+'</p><h2>Branches</h2>'+branches.map(b=>'<h3>'+esc(b.name)+'</h3><p class="pre">'+esc(b.history)+'</p>').join(''))+members.map(m=>card('<h2>'+memberLink(m.id)+'</h2>'+detail([['Naissance',m.birth],['Statut',m.status],['Profession',m.profession]])+'<p class="pre">'+esc(m.biography)+'</p>'+detail(extendedFields.filter(([l,k])=>!['adresse','acte','cni'].includes(k)).map(([l,k])=>[l,dataOf(bios.find(b=>b.member_id===m.id))[k]]))+btn(root+'/arbre?membre='+m.id,'Arbre généalogique'))).join('')+card('<h2>Chronologie & témoignages</h2>'+rowsEntries(entries))+card('<h2>Album de famille</h2><div class="grid gallery">'+bookPhotos.map(p=>'<figure><img src="/media/'+esc(p.id)+'" alt="'+esc(p.title)+'"><figcaption>'+esc(p.title)+'</figcaption></figure>').join('')+'</div>'):'')+card('<h2>Registre des membres</h2>'+listMembers(members)),print);
   }
   if(section==='autorisations'){
@@ -988,7 +1140,7 @@ export default {async fetch(req,env){
     '<div class="record-footer family-form-footer"><span class="muted">* Champs obligatoires</span><div class="actions">'+link(back,'Annuler','btn secondary')+'<button type="submit">'+(isNew?'Enregistrer la famille':'Enregistrer les modifications')+'</button></div></div></form></section>';
    const printFields='<section class="family-print-summary"><h2>Identification et coordonnées</h2>'+detail([['Nom de famille',r.name],['Chef de famille',r.head],['Quartier',r.neighborhood],['Contact',r.contact]])+'<h2>Histoire et patrimoine familial</h2><p class="pre record-description">'+esc(r.history||'Non renseignée')+'</p></section>';
    const memberRows=members.length?table(['Matricule','Nom et prénoms','Sexe','Statut'],members.map(m=>['<span class="family-matricule">'+esc(ref(m.id))+'</span>',link(base+'/population/'+m.id,m.name),esc(m.sex||'—'),esc(m.status||'—')])):'<div class="family-empty"><span class="family-empty-icon" aria-hidden="true">0</span><div><h3>Aucun membre rattaché</h3><p>'+ (isNew?'Enregistrez d’abord la famille pour pouvoir y rattacher ses membres.':'Aucun membre actif n’est actuellement enregistré dans cette famille.')+'</p></div></div>';
-   const attached='<section class="card family-members"><div class="family-members-head"><div><h2>Membres rattachés <span class="tag">'+members.length+'</span></h2><p class="muted">Registre des membres actifs associés à cette famille.</p></div>'+(isNew?'':'<div class="actions">'+link(familyPath+'/membres','Voir la liste','btn secondary')+btn(base+'/population/nouveau?family='+id,'+ Ajouter un membre')+'</div>')+'</div>'+memberRows+'</section>';
+   const attached='<section class="card family-members"><div class="family-members-head"><div><h2>Membres rattachés <span class="tag">'+members.length+'</span></h2><p class="muted">Registre des membres actifs associés à cette famille.</p></div>'+(isNew?'':'<div class="actions">'+link(familyPath+'/membres','Voir la liste','btn secondary')+btn(base+'/population/nouveau?family='+id,'+ Recenser une personne')+'</div>')+'</div>'+memberRows+'</section>';
    const hero='<section class="family-sheet-banner"><div class="family-sheet-identity"><span class="family-sheet-mark" aria-hidden="true">'+esc(isNew?'F':(r.name||'F').trim()[0]?.toUpperCase()||'F')+'</span><div><p class="eyebrow">Registre des familles</p><h2>'+esc(isNew?'Enregistrement d’une famille':r.name)+'</h2><p>'+esc(isNew?'Identité, coordonnées et mémoire familiale.':'Chef de famille : '+r.head)+'</p></div></div><div class="family-sheet-counter"><strong>'+members.length+'</strong><span>Membre'+(members.length===1?'':'s')+' rattaché'+(members.length===1?'':'s')+'</span></div></section>';
    return render('Famille',head(title,link(back,backLabel,'btn secondary')+print)+'<div class="family-sheet'+(isNew?' is-new':'')+'">'+hero+editor+(!isNew?printFields:'')+attached+'</div>');
   }
@@ -996,9 +1148,20 @@ export default {async fetch(req,env){
   return render('Familles',head('Familles',btn(base+'/familles/nouveau','+ Nouvelle famille')+print)+card(search(q)+table(['Famille','Chef','Quartier','Membres'],rows.map(r=>[link(base+'/familles/'+r.id,r.name),esc(r.head),esc(r.neighborhood),r.n]))));
  }
  if(admin&&mod==='archives'){
-  if(f){assert(id&&['membre','dossier'].includes(pick(f,'type')),'Type invalide');const t=pick(f,'type')==='membre'?'bk_members':'bk_records';await run('UPDATE '+t+' SET archived=0 WHERE id=?',id);await audit(s,'Restauration',t+':'+id);return go(base+'/archives')}
-  const members=await all('SELECT id,name FROM bk_members WHERE archived=1'),records=await all('SELECT id,title,module FROM bk_records WHERE archived=1');
-  return render('Corbeille',head('Corbeille et restauration')+card('<h2>Membres archivés</h2>'+table(['Membre','Action'],members.map(m=>[esc(m.name),form(s,path+'/'+m.id,'<input type="hidden" name="type" value="membre">','Restaurer')]))+'<h2>Dossiers archivés</h2>'+table(['Dossier','Module','Action'],records.map(r=>[esc(r.title),esc(modules[r.module]?.[0]),form(s,path+'/'+r.id,'<input type="hidden" name="type" value="dossier">','Restaurer')]))));
+  const kinds={membre:'bk_members',dossier:'bk_records',famille:'bk_families',archive_familiale:'bk_family_entries'};
+  if(f){
+   const type=pick(f,'type');assert(id&&(['recensement','media','media_familial'].includes(type)||Object.prototype.hasOwnProperty.call(kinds,type)),'Type invalide');
+   if(type==='recensement'||type==='media')await run('DELETE FROM bk_settings WHERE key=?',(type==='recensement'?censusArchivePrefix:'bk:media:archive:')+id);
+   else if(type==='media_familial')await run('UPDATE bk_family_media SET archived=0 WHERE media_id=?',id);
+   else{if(type==='membre')assert(await one('SELECT m.id FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.id=? AND f.archived=0',id),'Restaurez la famille en premier.');await run('UPDATE '+kinds[type]+' SET archived=0 WHERE id=?',id);}
+   await audit(s,'Restauration',type+':'+id);return go(base+'/archives');
+  }
+  const members=await all('SELECT id,name FROM bk_members WHERE archived=1'),records=await all('SELECT id,title,module FROM bk_records WHERE archived=1'),families=await all('SELECT id,name FROM bk_families WHERE archived=1'),
+  census=await all("SELECT id,name FROM bk_census WHERE EXISTS(SELECT 1 FROM bk_settings WHERE key='bk:census:archive:'||bk_census.id)"),
+  media=await all("SELECT id,title FROM bk_media WHERE EXISTS(SELECT 1 FROM bk_settings WHERE key='bk:media:archive:'||bk_media.id) UNION SELECT f.id,f.filename title FROM bk_census_files f WHERE EXISTS(SELECT 1 FROM bk_settings WHERE key='bk:media:archive:'||f.id) AND NOT EXISTS(SELECT 1 FROM bk_media WHERE id=f.id)");
+  const familyEntries=await all('SELECT id,title FROM bk_family_entries WHERE archived=1'),familyFiles=await all('SELECT m.id,m.title FROM bk_family_media f JOIN bk_media m ON m.id=f.media_id WHERE f.archived=1');
+  const restore=(r,type)=>form(s,base+'/archives/'+r.id,'<input type="hidden" name="type" value="'+type+'">','Restaurer');
+  return render('Corbeille',head('Corbeille et restauration')+card('<h2>Membres archivés</h2>'+table(['Membre','Action'],members.map(m=>[esc(m.name),restore(m,'membre')]))+'<h2>Familles archivées</h2>'+table(['Famille','Action'],families.map(r=>[esc(r.name),restore(r,'famille')]))+'<h2>Recensements archivés</h2>'+table(['Dossier','Action'],census.map(r=>[esc(r.name),restore(r,'recensement')]))+'<h2>Dossiers archivés</h2>'+table(['Dossier','Module','Action'],records.map(r=>[esc(r.title),esc(modules[r.module]?.[0]),restore(r,'dossier')]))+'<h2>Fichiers archivés</h2>'+table(['Document','Action'],media.map(r=>[esc(r.title),restore(r,'media')]))+'<h2>Archives familiales</h2>'+table(['Titre','Action'],familyEntries.map(r=>[esc(r.title),restore(r,'archive_familiale')]))+'<h2>Médias familiaux</h2>'+table(['Titre','Action'],familyFiles.map(r=>[esc(r.title),restore(r,'media_familial')]))));
  }
  if(admin&&mod==='genealogie'&&id){
   const root=await getMember(id);
@@ -1023,11 +1186,16 @@ export default {async fetch(req,env){
   const list=!id||mod==='descendants'||mod==='genealogie';
   if(list){
    assert(admin||active(s),'Abonnement requis. Rendez-vous dans Mon abonnement.',403);
-   let rows=await all('SELECT m.id,m.name,m.sex,m.status,m.birth,f.name family FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.archived=0 AND (m.name LIKE ? OR f.name LIKE ?) ORDER BY m.name','%'+q+'%','%'+q+'%');
+   let rows=await all("SELECT m.id,m.name,m.sex,m.status,m.birth,f.name family,(SELECT count(*) FROM bk_census c WHERE c.member_id=m.id AND c.status='approved') census_count FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.archived=0 AND (m.name LIKE ? OR f.name LIKE ?) ORDER BY m.name",'%'+q+'%','%'+q+'%');
    if(!admin){const selected=[];for(const r of rows){if(await allowed(r.id))selected.push(r)}rows=selected}
-   return render('Membres',head(mod==='genealogie'?'Répertoire généalogique':admin?'Population':'Famille autorisée',admin?btn(base+'/population/nouveau','+ Nouveau membre')+print:'')+card(search(q)+table(['Matricule','Nom','Famille','Sexe','Statut'],rows.map(r=>[ref(r.id),link(base+(mod==='genealogie'?'/genealogie/':admin?'/population/':'/membres/')+r.id,r.name),esc(r.family),esc(r.sex),esc(r.status)]))));
+   return render('Membres',head(mod==='genealogie'?'Répertoire généalogique':admin?'Population':'Famille autorisée',admin?btn(base+'/population/nouveau','+ Nouveau recensement')+print:'')+card(search(q)+table(['Matricule','Nom','Famille','Sexe','Statut',...(admin?['Origine']:[])],rows.map(r=>[ref(r.id),link(base+(mod==='genealogie'?'/genealogie/':admin?'/population/':'/membres/')+r.id,r.name),esc(r.family),esc(r.sex),esc(r.status),...(admin?[r.census_count?'Recensement validé':'Fiche antérieure']:[])]))));
   }
-  if(id==='nouveau'||sub==='modifier'){
+  if(id==='nouveau'){
+   assert(admin,'Accès interdit',403);
+   assert(!f,'Toute nouvelle personne doit être inscrite par le formulaire de recensement, puis validée.',409);
+   return go('/recensement'+(u.searchParams.get('family')?'?famille='+encodeURIComponent(u.searchParams.get('family')):''));
+  }
+  if(sub==='modifier'){
    assert(admin,'Accès interdit',403);
    const m=id==='nouveau'?{}:await getMember(id);
    const families=await all('SELECT id,name,head FROM bk_families WHERE archived=0 ORDER BY name');
@@ -1037,12 +1205,6 @@ export default {async fetch(req,env){
     const keys=memberFields.map(x=>x[1]).concat(['status']);
     const values=keys.map(k=>pick(f,k));
     const cols=['family_id',...keys,'consent'],vals=[Number(f.get('family_id')),...values,chk(f,'consent')];
-    if(id==='nouveau'){
-     const {code,result:r}=await issueMemberCode(hash=>run('INSERT INTO bk_members('+cols.join(',')+',code_hash) VALUES('+cols.concat('code_hash').map(()=>'?').join(',')+')',...vals,hash));
-     await audit(s,'Création membre',r.meta.last_row_id);
-     const family=families.find(x=>String(x.id)===pick(f,'family_id'));
-     return render('Code confidentiel',head('Membre créé')+credentialCard(code,{id:r.meta.last_row_id,name:pick(f,'name'),family:family.name,head:family.head},base+'/population/'+r.meta.last_row_id));
-    }
     await run('UPDATE bk_members SET '+cols.map(k=>k+'=?').join(',')+' WHERE id=?',...vals,id);if(Number(f.get('family_id'))!==m.family_id){await run('UPDATE bk_member_details SET branch_id=NULL WHERE member_id=?',id);await run('DELETE FROM bk_family_access WHERE member_id=?',id)}await audit(s,'Modification membre',id);return go(base+'/population/'+id);
    }
    return render('Enregistrement',head(id==='nouveau'?'Nouveau membre':'Modifier '+m.name)+card(form(s,path,'<div class="formgrid">'+select('Famille','family_id',families.map(r=>[r.id,r.name+' — '+r.head]),(m.family_id||u.searchParams.get('family')))+memberFields.map(([l,k,t])=>field(l,k,m[k],t||'text',k==='name')).join('')+select('Statut','status',[['Vivant','Vivant'],['Décédé','Décédé'],['Inconnu','Inconnu']],m.status||'Vivant')+checked('Autoriser la consultation familiale (consentement vérifié / représentant autorisé)','consent',m.consent)+'</div>')));
@@ -1139,7 +1301,7 @@ export default {async fetch(req,env){
    for(const r of inferRelations(m.id,edges,people))if(!rel.some(x=>x.other===r.other&&typeMap.get(x.code)?.category===typeMap.get(r.code)?.category))rel.push({...r,inferred:true});
   }
   const facts=await all("SELECT * FROM bk_records WHERE member_id=? AND archived=0 AND (module='faits' OR module='evenements') ORDER BY date",id);
-  const media=await all('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_records r ON r.id=m.record_id WHERE m.member_id=? AND coalesce(fm.archived,0)=0 AND (m.record_id IS NULL OR r.archived=0) ORDER BY m.created DESC,m.id',id);
+  const media=await all('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_records r ON r.id=m.record_id WHERE m.member_id=? AND coalesce(fm.archived,0)=0 AND NOT EXISTS(SELECT 1 FROM bk_settings WHERE key=\'bk:media:archive:\'||m.id) AND (m.record_id IS NULL OR r.archived=0) ORDER BY m.created DESC,m.id',id);
   const visible=admin?media:media.filter(x=>!x.record_id&&x.shared&&x.mime.startsWith('image/'));
   const photos=visible.filter(x=>x.mime.startsWith('image/')&&!x.title.startsWith('Justificatif recensement : ')),documents=visible.filter(x=>!photos.includes(x));
   await audit(s,'Consultation fiche',id);
@@ -1153,7 +1315,7 @@ export default {async fetch(req,env){
   let extendedData={};try{extendedData=JSON.parse(extended?.data||'{}')}catch{}
   const canDetails=admin||m.id===s.member_id;
   const nav=[['identite','Identité'],...(canDetails?[['biographie','Biographie']]:[]),['archives','Archives familiales'],['relations','Relations'],['chronologie','Chronologie'],['photographies','Photographies et documents'],...(admin?[['compte','Compte']]:[])];
-  let body=head('Fiche individuelle',admin?btn(memberPath+'/modifier','Modifier la fiche')+btn('/admin/genealogie/'+id,'Arbre généalogique')+print:'')+
+  let body=head('Fiche individuelle',admin?btn(memberPath+'/modifier','Modifier la fiche')+btn(memberPath+'/permissions','Autorisations')+btn(memberPath+'/donnees-recensement','Données du recensement')+btn('/admin/genealogie/'+id,'Arbre généalogique')+print: m.id===s.member_id?btn('/population/mes-informations','Mes informations') : '')+
    '<div class="member-sheet"><section class="member-hero"><div class="member-hero-main">'+(photo?'<a class="member-hero-avatar" href="/media/'+esc(photo.id)+'?view=1" target="_blank" rel="noopener noreferrer"><img src="/media/'+esc(photo.id)+'" alt="Portrait"></a>':'<div class="member-hero-avatar member-initial">'+esc((m.name||'?')[0])+'</div>')+'<div class="member-hero-name"><p class="eyebrow">Registre de la population</p><h2>'+esc(m.name)+'</h2><p>'+esc(ref(m.id))+' · Famille '+esc(m.family)+'</p><span class="member-status">'+esc(m.status||'Non renseigné')+'</span></div></div><div class="member-hero-stats"><a href="#relations"><strong>'+rel.length+'</strong><span>Relations</span></a><a href="#chronologie"><strong>'+accessibleFacts.length+'</strong><span>Faits</span></a><a href="#photographies"><strong>'+visible.length+'</strong><span>Médias</span></a></div></section>'+
    '<nav class="member-jump" aria-label="Rubriques de la fiche">'+nav.map(([k,l])=>link('#'+k,l)).join('')+'</nav>';
   body+=memberSection('identite','Identification et état civil','Informations générales et situation personnelle.',
@@ -1171,7 +1333,7 @@ export default {async fetch(req,env){
   }
   if(admin){
    // Existing installations may not yet have run migration 0004: retain access to old profiles.
-   let censusRows=[];try{censusRows=await all("SELECT id,data,decisions,reviewed FROM bk_census WHERE member_id=? AND status='approved' ORDER BY reviewed DESC",id)}catch(e){if(!/no such table/i.test(String(e.message)))throw e;}
+   let censusRows=[];try{censusRows=await all("SELECT id,data,decisions,reviewed FROM bk_census WHERE member_id=? AND status='approved' AND NOT EXISTS(SELECT 1 FROM bk_settings WHERE key='bk:census:archive:'||bk_census.id) ORDER BY reviewed DESC",id)}catch(e){if(!/no such table/i.test(String(e.message)))throw e;}
    if(censusRows.length)body+=memberSection('recensement','Informations validées du recensement','Déclarations vérifiées, réservées à l’administration.',censusRows.map(r=>{const d=censusJSON(r.data),decisions=censusJSON(r.decisions);return '<h3>'+link('/admin/recensements/'+r.id,censusRef(r.id))+' · '+esc(r.reviewed)+'</h3>'+memberDetails(censusReviewFields(d).filter(([k])=>decisions[k]==='approved'&&d[k]).map(([k,l])=>[l,k==='birth'?d[k]+' · Âge : '+age(d[k]):d[k]]));}).join(''));
   }
   body+=memberSection('archives','Archives et faits familiaux rattachés','Archives liées à ce membre et à sa famille.',table(['Date','Titre','Catégorie','Description'],familyFacts.map(r=>[esc(r.date),admin?link('/admin/familles/'+m.family_id+'/'+(r.kind==='evenement'?'evenements':r.kind==='archive'?'documents':'faits')+'/'+r.id,r.title):esc(r.title),esc(r.category),'<div class="pre record-description">'+esc(r.description)+'</div>'])));
@@ -1209,11 +1371,20 @@ export default {async fetch(req,env){
    return render('Créer une cotisation',head('Nouvelle activité de cotisation')+card(form(s,path,field('Nom de l’activité','title','','text',true)+field('Description','description','','textarea')+select('Activité de la chefferie associée','activity_id',[['','Sans association'],...activities.map(a=>[a.id,a.title])],u.searchParams.get('activity'))+field('Montant par contribution (F CFA)','amount','','number',true)+field('Objectif de collecte (F CFA)','target','0','number')+field('Date limite','deadline','','date'))));
   }
   if(id){
+   if(sub)assert(admin,'Accès interdit',403);
    const c=await one('SELECT * FROM bk_campaigns WHERE id=?',id);assert(c,'Activité inexistante',404);
+   if(admin&&sub==='modifier'){
+    if(f){const title=pick(f,'title'),amount=num(f,'amount');assert(title&&amount>0,'Titre et montant obligatoires');await run('UPDATE bk_campaigns SET title=?,description=?,amount=?,target=?,deadline=? WHERE id=?',title,pick(f,'description'),amount,num(f,'target'),pick(f,'deadline'),id);await audit(s,'Modification cotisation',id);return go(base+'/cotisations/'+id);}
+    return render('Modifier cotisation',head('Modifier la cotisation',btn(base+'/cotisations/'+id,'Retour'))+card(form(s,path,field('Titre','title',c.title,'text',true)+field('Description','description',c.description,'textarea')+field('Montant des futurs versements','amount',c.amount,'number',true)+field('Objectif','target',c.target,'number')+field('Échéance','deadline',c.deadline,'date'))));
+   }
+   if(admin&&sub==='supprimer'){
+    assert(f,'Action invalide',405);assert(!await one('SELECT id FROM bk_payments WHERE campaign_id=? LIMIT 1',id),'Cette cotisation contient des paiements : clôturez-la pour conserver l’historique financier.',409);
+    const removed=await run('DELETE FROM bk_campaigns WHERE id=? AND NOT EXISTS(SELECT 1 FROM bk_payments WHERE campaign_id=bk_campaigns.id)',id);assert(removed.meta.changes===1,'La cotisation contient désormais des paiements.',409);await audit(s,'Suppression cotisation sans versement',id);return go(base+'/cotisations');
+   }
    if(f){assert(admin,'Accès interdit',403);await run('UPDATE bk_campaigns SET open=? WHERE id=?',c.open?0:1,id);await audit(s,'Ouverture / fermeture cotisation',id);return go(path)}
    const sum=await one("SELECT coalesce(sum(amount),0) n FROM bk_payments WHERE campaign_id=? AND status='confirmed'",id);
-   let body=head(c.title,admin?print:'')+card('<p class="pre">'+esc(c.description)+'</p>'+detail([['Montant par versement',cash(c.amount)],['Date limite',c.deadline],['Objectif',cash(c.target)],['Collecté',cash(sum.n)],['Statut',c.open?'Ouverte':'Clôturée']]));
-   if(admin){const rows=await all('SELECT p.*,m.name FROM bk_payments p JOIN bk_members m ON m.id=p.member_id WHERE campaign_id=? ORDER BY p.id DESC',id);body+=card(form(s,path,'',c.open?'Clôturer la collecte':'Rouvrir la collecte')+table(['Membre','Montant','Référence','Statut'],rows.map(p=>[esc(p.name),cash(p.amount),link('/admin/paiements/'+p.id,p.reference),esc(p.status)])))}
+   let body=head(c.title,admin?btn(base+'/cotisations/'+id+'/modifier','Modifier')+print:'')+card('<p class="pre">'+esc(c.description)+'</p>'+detail([['Montant par versement',cash(c.amount)],['Date limite',c.deadline],['Objectif',cash(c.target)],['Collecté',cash(sum.n)],['Statut',c.open?'Ouverte':'Clôturée']]));
+   if(admin){body+=card(form(s,base+'/cotisations/'+id+'/supprimer','','Supprimer la cotisation sans versement','data-confirm="Supprimer cette cotisation si elle ne contient aucun paiement ?"'));const rows=await all('SELECT p.*,m.name FROM bk_payments p JOIN bk_members m ON m.id=p.member_id WHERE campaign_id=? ORDER BY p.id DESC',id);body+=card(form(s,path,'',c.open?'Clôturer la collecte':'Rouvrir la collecte')+table(['Membre','Montant','Référence','Statut'],rows.map(p=>[esc(p.name),cash(p.amount),link('/admin/paiements/'+p.id,p.reference),esc(p.status)])))}
    else if(c.open){body+=card('<h2>Participer avec Wave</h2><p>Montant : '+cash(c.amount)+'</p><p><a class="btn" href="'+WAVE+c.amount+'" target="_blank" rel="noopener noreferrer">Payer avec Wave</a></p>'+form(s,base+'/paiements','<input type="hidden" name="kind" value="contribution"><input type="hidden" name="campaign_id" value="'+c.id+'">'+field('Référence transaction Wave','reference','','text',true)+field('Observation','note','','textarea'),'Déclarer mon paiement')+'<p class="muted">La chefferie vérifie les fonds avant de confirmer le versement.</p>')}
    return render(c.title,body);
   }
@@ -1232,6 +1403,13 @@ export default {async fetch(req,env){
    assert(!await one('SELECT id FROM bk_payments WHERE reference=?',reference),'Référence déjà enregistrée');
    await run('INSERT INTO bk_payments(member_id,kind,campaign_id,amount,reference,note) VALUES(?,?,?,?,?,?)',s.member_id,kind,cid,amount,reference,pick(f,'note'));await audit(s,'Paiement déclaré',reference);return go(base+'/paiements');
   }
+  if(admin&&id&&['modifier','supprimer'].includes(sub)){
+   const p=await one('SELECT * FROM bk_payments WHERE id=?',id);assert(p,'Paiement introuvable',404);
+   assert(p.status==='pending','Un paiement déjà traité reste conservé pour protéger l’historique financier et l’abonnement.',409);
+   if(sub==='supprimer'){assert(f,'Action invalide',405);const r=await run("DELETE FROM bk_payments WHERE id=? AND status='pending'",id);assert(r.meta.changes===1,'Paiement déjà traité',409);await audit(s,'Suppression paiement en attente',id+' / '+p.reference);return go(base+'/paiements');}
+   if(f){const reference=pick(f,'reference',120);assert(reference.length>=5,'Référence invalide');const r=await run("UPDATE bk_payments SET reference=?,note=? WHERE id=? AND status='pending'",reference,pick(f,'note'),id);assert(r.meta.changes===1,'Paiement déjà traité',409);await audit(s,'Correction paiement en attente',id);return go(base+'/paiements/'+id);}
+   return render('Modifier paiement',head('Modifier le paiement',btn(base+'/paiements/'+id,'Retour'))+card(form(s,path,field('Référence Wave','reference',p.reference,'text',true)+field('Observation','note',p.note,'textarea'))));
+  }
   if(f&&admin){
    const status=pick(f,'status');assert(id&&['confirmed','refused'].includes(status),'Décision invalide');assert(chk(f,'verified')===1,'Confirmez la vérification effective du versement');
    const p=await one('SELECT * FROM bk_payments WHERE id=? AND status=\'pending\'',id);assert(p,'Paiement déjà traité');
@@ -1239,8 +1417,14 @@ export default {async fetch(req,env){
   }
   const rows=await all('SELECT p.*,m.name,c.title campaign FROM bk_payments p JOIN bk_members m ON m.id=p.member_id LEFT JOIN bk_campaigns c ON c.id=p.campaign_id WHERE '+(admin?'1=1':'p.member_id=?')+(id?' AND p.id=?':'')+' ORDER BY p.id DESC',...(!admin?[s.member_id]:[]),...(id?[id]:[]));
   const statusLabel=x=>({pending:'En attente',confirmed:'Confirmé',refused:'Refusé'}[x]||x);
-  if(id){const p=rows[0];assert(p,'Paiement introuvable',404);return render('Paiement',head('Paiement n° '+p.id,admin?print:'')+card(detail([['Membre',p.name],['Objet',p.campaign||(p.kind==='monthly'?'Abonnement mensuel':'Abonnement annuel')],['Montant',cash(p.amount)],['Référence Wave',p.reference],['Statut',statusLabel(p.status)],['Date',p.created],['Observation',p.note]])+(admin&&p.status==='pending'?form(s,path,checked('J’ai vérifié le compte marchand Wave et le montant reçu (ou constaté son absence / invalidité).','verified',0)+select('Décision','status',[['confirmed','Confirmer le paiement'],['refused','Refuser le paiement']]),'Valider la décision'):'')+(p.status==='confirmed'?'<p>Reçu interne BK-P-'+p.id+'</p>':'')))}
+  if(id){const p=rows[0];assert(p,'Paiement introuvable',404);return render('Paiement',head('Paiement n° '+p.id,admin?print+(p.status==='pending'?btn(base+'/paiements/'+id+'/modifier','Modifier')+form(s,base+'/paiements/'+id+'/supprimer','','Supprimer','data-confirm="Supprimer cette déclaration en attente ?"'):''):'')+card(detail([['Membre',p.name],['Objet',p.campaign||(p.kind==='monthly'?'Abonnement mensuel':'Abonnement annuel')],['Montant',cash(p.amount)],['Référence Wave',p.reference],['Statut',statusLabel(p.status)],['Date',p.created],['Observation',p.note]])+(admin&&p.status==='pending'?form(s,path,checked('J’ai vérifié le compte marchand Wave et le montant reçu (ou constaté son absence / invalidité).','verified',0)+select('Décision','status',[['confirmed','Confirmer le paiement'],['refused','Refuser le paiement']]),'Valider la décision'):'')+(p.status==='confirmed'?'<p>Reçu interne BK-P-'+p.id+'</p>':'')))}
   return render('Paiements',head(admin?'Paiements Wave':'Mes paiements',admin?print:'')+card(table(['Référence','Membre','Objet','Montant','Statut'],rows.map(p=>[link(base+'/paiements/'+p.id,p.reference),esc(p.name),esc(p.campaign||(p.kind==='monthly'?'Mensuel':'Annuel')),cash(p.amount),esc(statusLabel(p.status))]))));
+ }
+ if(path==='/admin/histoire/article/archiver'||path==='/admin/histoire/article/restaurer'){
+  assert(admin&&f,'Accès interdit',403);
+  if(path.endsWith('/archiver'))await setSetting('bk:history:archived',{date:new Date().toISOString()}).run();
+  else await run('DELETE FROM bk_settings WHERE key=?','bk:history:archived');
+  await audit(s,'Visibilité article Histoire',path);return go('/admin/histoire');
  }
  if(path==='/admin/histoire/article'){
   assert(admin,'Accès réservé au Super Administrateur',403);
@@ -1289,7 +1473,7 @@ export default {async fetch(req,env){
     await audit(s,'Enregistrement '+mod,title);return go(base+'/'+mod+'/'+rid+(staged.length?'?import=ok':''));
    }
    const members=await all('SELECT id,name FROM bk_members WHERE archived=0 ORDER BY name');
-   const existing=id==='nouveau'?[]:await all('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id WHERE m.record_id=? AND coalesce(fm.archived,0)=0 ORDER BY m.created DESC,m.id',id);
+   const existing=id==='nouveau'?[]:await all('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id WHERE m.record_id=? AND coalesce(fm.archived,0)=0 AND NOT EXISTS(SELECT 1 FROM bk_settings WHERE key=\'bk:media:archive:\'||m.id) ORDER BY m.created DESC,m.id',id);
    const back=base+'/'+mod+(id==='nouveau'?'':'/'+id);
    const sharing=isPublic?checked('Publier sur le site public (aucune donnée privée)','public',r.public):mod==='faits'?checked('Partager ce fait dans la fiche familiale autorisée','public',r.public):'';
    const identification='<div class="record-grid"><div class="record-span2">'+field(modules[mod][1]+' *','title',r.title,'text',true)+'</div>'+field('Date','date',r.date,'date')+field('Catégorie','category',r.category)+field('Lieu','location',r.location)+field('Statut','status',r.status)+'</div>';
@@ -1304,13 +1488,14 @@ export default {async fetch(req,env){
   if(id){
    const r=await one('SELECT * FROM bk_records WHERE module=? AND id=? AND archived=0'+conditions,mod,id,...params);assert(r,'Dossier introuvable',404);
    if(f){assert(admin&&sub==='archive','Action interdite',403);await run('UPDATE bk_records SET archived=1 WHERE id=? AND module=?',id,mod);await audit(s,'Archive '+mod,id);return go(base+'/'+mod)}
-   const attachments=admin?await all('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id WHERE m.record_id=? AND coalesce(fm.archived,0)=0 ORDER BY m.created DESC,m.id',id):[];
+   const attachments=admin?await all('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id WHERE m.record_id=? AND coalesce(fm.archived,0)=0 AND NOT EXISTS(SELECT 1 FROM bk_settings WHERE key=\'bk:media:archive:\'||m.id) ORDER BY m.created DESC,m.id',id):[];
    const importMessage=u.searchParams.get('import')==='error'?'<div class="alert error">Le dossier a été enregistré, mais certaines pièces jointes n’ont pas pu être confirmées. Vérifiez la liste avant de réimporter.</div>':u.searchParams.get('import')==='ok'?'<div class="record-success">Dossier et documents enregistrés.</div>':'';
    return render(r.title,head(r.title,admin?btn(base+'/'+mod+'/'+id+'/modifier','Modifier')+print:'')+(admin?importMessage:'')+card(detail([['Catégorie',r.category],['Date',r.date],['Lieu',r.location],['Responsable / source',r.responsible],['Statut',r.status],['Montant',cash(r.amount)]])+'<h3>Description</h3><p class="pre record-description">'+esc(r.description)+'</p>'+(admin&&r.member_id?btn(base+'/population/'+r.member_id,'Fiche du membre'):''))+(admin?card('<div class="record-detail-head"><div><h2>Documents justificatifs</h2><p class="muted">Pièces jointes privées · '+attachments.length+' document(s)</p></div>'+btn(base+'/'+mod+'/'+id+'/modifier','+ Ajouter des documents')+'</div>'+recordFiles(attachments)):'')+(admin?card('<div class="actions">'+btn('/admin/cotisations/nouveau?activity='+id,'Créer une cotisation Wave pour cette activité')+form(s,path+'/archive','','Archiver')+'</div>'):''));
   }
   const rows=await all('SELECT * FROM bk_records WHERE module=? AND archived=0 AND (title LIKE ? OR description LIKE ?)'+conditions+' ORDER BY date DESC,id DESC',mod,'%'+q+'%','%'+q+'%',...params);
   let summary='';if(mod==='tresorerie'){const sums=await one("SELECT coalesce(sum(CASE WHEN kind='contribution' THEN amount ELSE 0 END),0) cotisations,coalesce(sum(CASE WHEN kind!='contribution' THEN amount ELSE 0 END),0) abonnements FROM bk_payments WHERE status='confirmed'");summary=card('<h3>Encaissements Wave confirmés</h3>'+detail([['Cotisations communautaires',cash(sums.cotisations)],['Abonnements numériques',cash(sums.abonnements)],['Total',cash(sums.cotisations+sums.abonnements)]])+'<p>Les écritures manuelles ci-dessous sont distinctes des paiements Wave.</p>')}
-  const articleControl=admin&&mod==='histoire'?card('<div class="history-admin-entry"><div><h2>Article principal — L’histoire de Diabo</h2><p class="muted">Modifier le texte, les titres et les 8 rubriques publiés sur la page Histoire.</p></div><div class="actions">'+btn('/admin/histoire/article','Modifier l’article')+link('/histoire','Voir la page publique','btn secondary')+'</div></div>'):'';
+  const articleHidden=admin&&mod==='histoire'?!!await setting('bk:history:archived'):false;
+  const articleControl=admin&&mod==='histoire'?card('<div class="history-admin-entry"><div><h2>Article principal — L’histoire de Diabo</h2><p class="muted">Modifier le texte, les titres et les 8 rubriques publiés sur la page Histoire.</p></div><div class="actions">'+btn('/admin/histoire/article','Modifier l’article')+link('/histoire','Voir la page publique','btn secondary')+form(s,'/admin/histoire/article/'+(articleHidden?'restaurer':'archiver'),'',articleHidden?'Republier':'Retirer de la page publique','data-confirm="Modifier la visibilité de l’article principal ?"')+'</div></div>'):'';
   return render(title,head(title,admin||mod==='demandes'?btn(base+'/'+mod+'/nouveau','+ Ajouter')+(admin?print:''):'')+articleControl+summary+card(search(q)+table(['Titre','Date','Catégorie','Statut','Montant'],rows.map(r=>[link(base+'/'+mod+'/'+r.id,r.title),esc(r.date),esc(r.category),esc(r.status),cash(r.amount)]))));
  }
  if(admin&&mod==='rapports'){
@@ -1329,7 +1514,7 @@ export default {async fetch(req,env){
  }
  if(admin&&mod==='parametres'){
   if(f){assert(env.city_kv,'KV non configuré',503);await env.city_kv.put('bk:public:description',pick(f,'description'));await audit(s,'Paramètres publics','Description');return go(path)}
-  return render('Paramètres',head('Paramètres du village',btn('/admin/parametres/relations','Types de relations'))+card(form(s,path,field('Présentation publique','description',await env.city_kv?.get('bk:public:description')||'','textarea')))+card('<h2>Services connectés</h2>'+detail([['D1',env.city_d1?'Configuré':'Non configuré'],['KV',env.city_kv?'Configuré':'Non configuré'],['R2',env.city_r2?'Configuré':'Non configuré'],['Wave','Lien marchand fourni'],['Tarifs','1 100 F / 30 jours · 10 500 F / 365 jours']])+'<p>Les secrets et sauvegardes se gèrent depuis Cloudflare. Voir le guide fourni.</p>'));
+  return render('Paramètres',head('Paramètres du village',btn('/admin/parametres/relations','Types de relations')+btn('/admin/parametres/permissions','Permissions de modification'))+card(form(s,path,field('Présentation publique','description',await env.city_kv?.get('bk:public:description')||'','textarea')))+card('<h2>Services connectés</h2>'+detail([['D1',env.city_d1?'Configuré':'Non configuré'],['KV',env.city_kv?'Configuré':'Non configuré'],['R2',env.city_r2?'Configuré':'Non configuré'],['Wave','Lien marchand fourni'],['Tarifs','1 100 F / 30 jours · 10 500 F / 365 jours']])+'<p>Les secrets et sauvegardes se gèrent depuis Cloudflare. Voir le guide fourni.</p>'));
  }
  if(admin&&mod==='audit'){const rows=await all('SELECT * FROM bk_audit ORDER BY id DESC LIMIT 500');return render('Journal',head('Journal des opérations')+card(table(['Date','Acteur','Action','Détail'],rows.map(r=>[esc(r.created),esc(r.actor),esc(r.action),esc(r.detail)]))))}
  throw new Err('Page introuvable',404);

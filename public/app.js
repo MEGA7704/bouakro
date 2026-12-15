@@ -107,3 +107,9 @@ for(const toolbar of document.querySelectorAll('.history-editor-toolbar')){
 for(const editor of document.querySelectorAll('.history-editor form')){
  editor.addEventListener('invalid',e=>{const section=e.target.closest('.history-editor-section');if(section)section.open=true;},true);
 }
+
+// Modifier une permission personnelle désactive l'héritage des règles générales.
+for(const inherit of document.querySelectorAll('input[name="inherit"]')){
+ const f=inherit.closest('form');if(!f)continue;
+ f.addEventListener('change',e=>{if(e.target.name==='permission')inherit.checked=false;});
+}
