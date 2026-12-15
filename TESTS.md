@@ -49,3 +49,15 @@ Six scénarios passent : nouvelle structure de fiche, biographies existantes, im
 - Saisie avec espaces, tirets, accents et apostrophes typographiques ; code court et ancien code hexadécimal ; persistance du HMAC existant.
 - Refus du mauvais chef, d'un matricule public, d'un code erroné et d'une famille archivée.
 - Limitation des tentatives commune aux variantes normalisées du chef, contrôle des accès et de l'abonnement inchangés ; aide à la connexion sans divulguer les identifiants ni leur empreinte.
+
+## V1.3.7 — Diagnostic et matricule
+- Connexion par chef ou matricule avec le même code ; identifiant manquant, matricule d'un autre membre/code erroné refusés.
+- Limites de tentatives communes aux deux méthodes ; famille archivée refusée.
+- Diagnostic admin, absence de divulgation du code ou de son empreinte, refus à un compte population et à une requête CSRF invalide, absence de modification du code ou de la session existante.
+
+## V1.3.8 — Recensement
+- `tests/census.test.mjs` utilise une base SQLite D1 simulée avec transactions; stockage R2 simulé.
+- Accueil et formulaire public, vérification CSRF, refus d'origine externe et déclaration sans accord, dépôt multiple PDF privé, aucune création avant validation.
+- Contrôle champ par champ et document par document, sauvegarde des décisions, rejet du dossier et blocage de la double intégration.
+- Création de famille et de membre, maintien d'un seul membre en cas de doublon exact, réutilisation de la famille malgré différences de casse et espaces, ajout de liens ascendant/descendant et conjoint entre familles par matricule, accès à la déclaration validée sur fiche administrative.
+- Migration 0004 réexécutable. Tester sur Cloudflare en environnement de prévisualisation avant utilisation réelle.

@@ -122,13 +122,19 @@ async function adminSessionPrefix(env){
 }
 const norm=v=>String(v||'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').trim().replace(/\s+/g,' ').toLowerCase();
 // Normalize presentation only. Both the confidential code and the registered
-// family head remain mandatory; the stored HMAC is unchanged.
+// family identifier (chef or matricule) remain mandatory; HMAC is unchanged.
 const normalizeFamilyHead=v=>norm(v).replace(/[’‘ʼ＇`]/g,"'").replace(/[‐‑‒–—−]/g,'-').replace(/ *(['-]) */g,'$1');
 function normalizeMemberCode(v){
  const code=String(v||'').normalize('NFKC').toLowerCase().replace(/[\s\u200b\ufeff‐‑‒–—−-]/gu,'');
  return /^(?:[a-f0-9]{32}|[0-9]{3}bk[0-9]{4})$/.test(code)?code:null;
 }
 
+// A public matricule is an alternative username, never a password.
+function parseMatricule(v){
+ const m=String(v||'').normalize('NFKC').trim().match(/^BK[-‐‑‒–—− ]*M[-‐‑‒–—− ]*(\d{1,16})$/i);
+ const n=m?Number(m[1]):0;
+ return Number.isSafeInteger(n)&&n>0?n:null;
+}
 function equal(a,b){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0}
 const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store, private','x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'same-origin','content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'","permissions-policy":"camera=(), microphone=(), geolocation=()"};
 const html=(body,status=200,extra={})=>new Response(body,{status,headers:{...headers,...extra}});
@@ -149,7 +155,7 @@ const search=q=>'<form class="search" method="get"><input name="q" placeholder="
 const pick=(f,k,max=5000)=>String(f.get(k)||'').trim().slice(0,max);
 const chk=(f,k)=>f.get(k)==='1'?1:0;
 const num=(f,k)=>{const n=Number(f.get(k)||0);if(!Number.isSafeInteger(n)||n<0||n>1000000000)throw new Err('Montant invalide',400);return n};
-const credentialCard=(code,m,back)=>card('<div class="alert">Remettez ces identifiants uniquement au membre. Le code confidentiel ne sera plus affiché après avoir quitté cette page.</div><div class="credentials"><h3>Identifiants de connexion Population</h3>'+detail([['Membre',m.name],['Famille',m.family],['Nom du chef à saisir',m.head],['Matricule (référence uniquement)',ref(m.id)]])+'<p class="muted">Code confidentiel à saisir</p><h2>'+esc(code)+'</h2></div>'+btn(back,'Ouvrir la fiche du membre'));
+const credentialCard=(code,m,back)=>card('<div class="alert">Remettez ces identifiants uniquement au membre. Le code confidentiel ne sera plus affiché après avoir quitté cette page.</div><div class="credentials"><h3>Identifiants de connexion Population</h3>'+detail([['Membre',m.name],['Famille',m.family],['Nom du chef à saisir',m.head],['Matricule (autre identifiant de connexion)',ref(m.id)]])+'<p class="muted">Code confidentiel à saisir</p><h2>'+esc(code)+'</h2></div>'+btn(back,'Ouvrir la fiche du membre'));
 const checked=(label,name,value)=>'<label><input type="checkbox" class="check" name="'+name+'" value="1" '+(value?'checked':'')+'> '+esc(label)+'</label>';
 const recordFileTypes={
  pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',
@@ -193,20 +199,20 @@ const assert=(condition,msg,status=400)=>{if(!condition)throw new Err(msg,status
 const active=s=>s?.role==='admin'||!!(s?.expiry&&s.expiry>new Date().toISOString().slice(0,19).replace('T',' '));
 function shell(s,title,body,path){
  const admin=s.role==='admin', base=admin?'/admin':'/population';
- const nav=admin?{ 'Pilotage':[['dashboard','Tableau de bord'],['population','Population'],['familles','Familles'],['genealogie','Généalogie']], 'Administration':Object.entries(modules).map(([k,v])=>[k,v[0]]), 'Finances et archives':[['cotisations','Cotisations Wave'],['paiements','Paiements'],['rapports','Rapports'],['parametres','Paramètres'],['archives','Corbeille'],['audit','Journal des opérations']]}:{'Mon espace':[['dashboard','Tableau de bord'],['profil','Mon profil'],['descendants','Mes descendants et conjoints'],['propositions','Propositions familiales'],['abonnement','Mon abonnement'],['cotisations','Cotisations Wave'],['paiements','Mes paiements'],['demandes','Mes demandes'],['evenements','Événements'],['projets','Projets'],['courriers','Communiqués']]};
+ const nav=admin?{ 'Pilotage':[['dashboard','Tableau de bord'],['population','Population'],['recensements','Recensements'],['familles','Familles'],['genealogie','Généalogie']], 'Administration':Object.entries(modules).map(([k,v])=>[k,v[0]]), 'Finances et archives':[['cotisations','Cotisations Wave'],['paiements','Paiements'],['rapports','Rapports'],['parametres','Paramètres'],['archives','Corbeille'],['audit','Journal des opérations']]}:{'Mon espace':[['dashboard','Tableau de bord'],['profil','Mon profil'],['descendants','Mes descendants et conjoints'],['propositions','Propositions familiales'],['abonnement','Mon abonnement'],['cotisations','Cotisations Wave'],['paiements','Mes paiements'],['demandes','Mes demandes'],['evenements','Événements'],['projets','Projets'],['courriers','Communiqués']]};
  const menu=Object.entries(nav).map(([g,items])=>'<h4>'+esc(g)+'</h4>'+items.map(([k,v])=>link(base+'/'+k,v,path.startsWith(base+'/'+k)?'active':'')).join('')).join('');
  return page(title,'<div class="shell"><aside>'+brand+menu+'</aside><div><header class="top"><button class="menu-toggle secondary" data-menu aria-label="Afficher ou masquer le menu" aria-expanded="true">☰</button>'+brand+'<div class="actions"><span class="muted">'+(admin?'Super Administrateur':esc(s.name))+'</span>'+form(s,'/logout','','Déconnexion')+'</div></header><main class="main">'+body+'</main><footer class="foot">BOUAKRO DIGITAL · Commune de Diabo · Espace '+(admin?'administratif':'privé')+'</footer></div></div>'+(!admin?'<div class="watermark" aria-hidden="true">'+esc(ref(s.member_id)+' • '+new Date().toISOString().slice(0,16))+'</div>':''),admin?'admin':'population');
 }
-function publicHeader(){return '<header class="public-head"><a href="/" class="public-brand">'+brand+'</a><nav aria-label="Navigation publique">'+link('/histoire','Histoire')+link('/evenements','Événements')+link('/projets','Développement')+link('/courriers','Communiqués')+link('/','Connexion','nav-login')+'</nav></header>'}
-function landing(admin,loginCsrf,description,mfaEnabled,feedback=''){
+function publicHeader(){return '<header class="public-head"><a href="/" class="public-brand">'+brand+'</a><nav aria-label="Navigation publique">'+link('/histoire','Histoire')+link('/evenements','Événements')+link('/projets','Développement')+link('/courriers','Communiqués')+link('/recensement','Recensement','nav-census')+link('/','Connexion','nav-login')+'</nav></header>'}
+function landing(admin,loginCsrf,description,mfaEnabled,feedback='',enteredIdentifier=''){
  const links=[['01','/histoire','Histoire & traditions','Préserver la mémoire et le patrimoine de Bouakro.'],['02','/evenements','Vie du village','Retrouver les cérémonies et événements publics.'],['03','/projets','Développement','Découvrir les projets et initiatives communautaires.'],['04','/courriers','Communiqués','Consulter les informations publiées par la chefferie.']];
  return publicHeader()+
  '<main class="home-page"><div class="welcome-band"><span><i class="flag" aria-hidden="true"></i> RÉPUBLIQUE DE CÔTE D’IVOIRE</span><span>Commune de Diabo · Village de Bouakro</span></div>'+
- '<div class="landing"><section class="hero" aria-labelledby="welcome-title"><div class="hero-content"><p class="eyebrow">PORTAIL INSTITUTIONNEL DU VILLAGE</p><span class="hero-rule"></span><h1 id="welcome-title">Bienvenue à <strong>Bouakro.</strong></h1><p class="hero-tagline">Notre village, notre histoire, notre avenir.</p><p class="hero-description">'+esc(description)+'</p><div class="actions">'+link('/histoire','Découvrir notre village →','btn hero-primary')+link('/projets','Nos projets','btn hero-secondary')+'</div><div class="hero-values"><span>UNITÉ</span><span>TRANSMISSION</span><span>DÉVELOPPEMENT</span></div></div>'+
+ '<div class="landing"><section class="hero" aria-labelledby="welcome-title"><div class="hero-content"><p class="eyebrow">PORTAIL INSTITUTIONNEL DU VILLAGE</p><span class="hero-rule"></span><h1 id="welcome-title">Bienvenue à <strong>Bouakro.</strong></h1><p class="hero-tagline">Notre village, notre histoire, notre avenir.</p><p class="hero-description">'+esc(description)+'</p><div class="actions">'+link('/histoire','Découvrir notre village →','btn hero-primary')+link('/recensement','Recensement','btn hero-primary')+link('/projets','Nos projets','btn hero-secondary')+'</div><div class="hero-values"><span>UNITÉ</span><span>TRANSMISSION</span><span>DÉVELOPPEMENT</span></div></div>'+
  '<figure class="chief-portrait"><div class="chief-image"><img src="/chef-bouakro.jpg" alt="Portrait du chef du village de Bouakro" width="626" height="748"></div><figcaption><span class="chief-role">CHEFFERIE TRADITIONNELLE</span><strong>KOUAKOU AMANI DENIS</strong><span>Chef du village de Bouakro</span></figcaption></figure></section>'+
  '<section class="login" aria-labelledby="login-title"><div class="login-emblem" aria-hidden="true">B</div><p class="eyebrow">PORTAIL PRIVÉ & SÉCURISÉ</p><h2 id="login-title">Accédez à votre espace</h2><p class="muted">Connectez-vous pour consulter vos informations et les services du village.</p><div class="tabs">'+link('/','Population',admin?'':'active')+link('/?connexion=admin','Super Administrateur',admin?'active':'')+'</div>'+
- (feedback?'<div class="alert error login-error" role="alert"><strong>'+esc(feedback)+'</strong><p>Vérifiez le nom complet du chef de famille et votre code confidentiel. Le matricule BK-M-… ne remplace pas ce code.</p></div>':'')+
- '<form method="post" action="/login"><input type="hidden" name="login_csrf" value="'+esc(loginCsrf)+'"><input type="hidden" name="mode" value="'+(admin?'admin':'population')+'">'+(admin?'<label for="admin-email">Adresse électronique<input id="admin-email" name="email" type="email" autocomplete="username" required></label><div class="password-field"><label for="admin-password">Mot de passe</label><div class="password-wrap"><input id="admin-password" name="password" type="password" autocomplete="current-password" required><button type="button" class="password-toggle" data-password-toggle="admin-password" aria-pressed="false">Afficher</button></div></div>'+(mfaEnabled?'<label for="admin-otp">Code de double authentification<input id="admin-otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="6 chiffres"></label><p class="mfa-note">Saisissez le code temporaire de votre application d’authentification.</p>':'')+'<div class="login-options"><label class="remember"><input type="checkbox" class="check" name="remember" value="1"> Se souvenir de moi</label>'+link('/recuperation-admin','Mot de passe oublié ?')+'</div>':'<label for="family-head">Nom et prénoms du chef de famille<input id="family-head" name="head" type="text" autocomplete="username" placeholder="Nom complet du chef de votre famille" required></label><div class="password-field"><label for="member-code">Code d’identification unique et confidentiel du membre</label><div class="password-wrap"><input id="member-code" name="code" type="password" autocomplete="current-password" placeholder="Ex. 458BK2600" autocapitalize="characters" spellcheck="false" required><button type="button" class="password-toggle" data-password-toggle="member-code" aria-pressed="false">Afficher</button></div></div><p class="member-login-hint">Utilisez le code remis par l’administrateur, et non votre matricule public. Le nom attendu est celui du chef enregistré dans votre propre famille.</p>')+'<button class="login-submit">'+(admin?'Se connecter':'Accéder à mon espace')+' <span aria-hidden="true">→</span></button></form><div class="login-help">'+(admin?'<strong>Connexion réservée à la gestion administrative.</strong>':'<p>'+link('/recuperation-code','Code d’identification oublié ?','recovery-link')+'</p><p>Seuls les membres enregistrés par la chefferie peuvent accéder à leur espace.</p>')+'</div><div class="login-secure"><span aria-hidden="true">✓</span> Vos informations personnelles sont protégées.</div></section></div>'+
+ (feedback?'<div class="alert error login-error" role="alert"><strong>'+esc(feedback)+'</strong><p>Vérifiez votre identifiant (chef de famille ou matricule BK-M-…) et votre code confidentiel. Les deux sont nécessaires.</p></div>':'')+
+ '<form method="post" action="/login"><input type="hidden" name="login_csrf" value="'+esc(loginCsrf)+'"><input type="hidden" name="mode" value="'+(admin?'admin':'population')+'">'+(admin?'<label for="admin-email">Adresse électronique<input id="admin-email" name="email" type="email" autocomplete="username" required></label><div class="password-field"><label for="admin-password">Mot de passe</label><div class="password-wrap"><input id="admin-password" name="password" type="password" autocomplete="current-password" required><button type="button" class="password-toggle" data-password-toggle="admin-password" aria-pressed="false">Afficher</button></div></div>'+(mfaEnabled?'<label for="admin-otp">Code de double authentification<input id="admin-otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="6 chiffres"></label><p class="mfa-note">Saisissez le code temporaire de votre application d’authentification.</p>':'')+'<div class="login-options"><label class="remember"><input type="checkbox" class="check" name="remember" value="1"> Se souvenir de moi</label>'+link('/recuperation-admin','Mot de passe oublié ?')+'</div>':'<label for="family-head">Nom et prénoms du chef de famille ou matricule du membre<input id="family-head" name="head" type="text" value="'+esc(enteredIdentifier)+'" autocomplete="username" placeholder="Chef de famille ou BK-M-…" required></label><div class="password-field"><label for="member-code">Code d’identification unique et confidentiel du membre</label><div class="password-wrap"><input id="member-code" name="code" type="password" autocomplete="current-password" placeholder="Ex. 458BK2600" autocapitalize="characters" spellcheck="false" required><button type="button" class="password-toggle" data-password-toggle="member-code" aria-pressed="false">Afficher</button></div></div><p class="member-login-hint">Le matricule est l’identifiant de votre fiche, pas votre code secret. Vous pouvez l’utiliser à la place du nom du chef de famille.</p>')+'<button class="login-submit">'+(admin?'Se connecter':'Accéder à mon espace')+' <span aria-hidden="true">→</span></button></form><div class="login-help">'+(admin?'<strong>Connexion réservée à la gestion administrative.</strong>':'<p>'+link('/recuperation-code','Code d’identification oublié ?','recovery-link')+'</p><p>Seuls les membres enregistrés par la chefferie peuvent accéder à leur espace.</p>')+'</div><div class="login-secure"><span aria-hidden="true">✓</span> Vos informations personnelles sont protégées.</div></section></div>'+
  '<section class="home-services"><div class="section-heading"><div><p class="eyebrow">DÉCOUVREZ BOUAKRO</p><h2>Un village, des services, un avenir commun.</h2></div><p>Les rubriques publiques du village, accessibles à tous.</p></div><div class="services-grid">'+links.map(([n,url,label,desc])=>'<a class="service-card" href="'+url+'"><span class="service-number">'+n+'</span><h3>'+label+'</h3><p>'+desc+'</p><span class="service-link">Consulter →</span></a>').join('')+'</div></section>'+
  '<section class="chief-section"><img src="/chef-tenue-traditionnelle.jpg" alt="Le chef du village en tenue traditionnelle" width="570" height="867" loading="lazy"><div><p class="eyebrow">PATRIMOINE & IDENTITÉ</p><h2>La chefferie au service de la communauté.</h2><p>BOUAKRO DIGITAL est un espace de conservation de la mémoire familiale et villageoise, de transmission de notre patrimoine et de suivi des initiatives collectives.</p>'+link('/courriers','Consulter les communiqués de la chefferie →','btn secondary')+'</div></section></main>'+
  '<footer class="home-footer"><div>'+brand+'<p>Portail du village de Bouakro · Commune de Diabo, Côte d’Ivoire</p></div><div>'+link('/histoire','Histoire')+link('/projets','Projets')+link('/','Mon espace')+'<small>© BOUAKRO DIGITAL</small></div></footer>';
@@ -214,6 +220,29 @@ function landing(admin,loginCsrf,description,mfaEnabled,feedback=''){
 function age(b,d){const start=new Date(b),end=d?new Date(d):new Date();if(isNaN(start)||isNaN(end)||end<start)return 'Non renseigné';let a=end.getUTCFullYear()-start.getUTCFullYear();if(end.toISOString().slice(5,10)<start.toISOString().slice(5,10))a--;return a+' ans'}
 const memberFields=[['Nom et prénoms','name'],['Sexe','sex'],['Date de naissance','birth','date'],['Lieu de naissance','birthplace'],['Résidence actuelle','residence'],['Téléphone','phone'],['Email','email','email'],['Profession','profession'],['Niveau d’études','education'],['Situation matrimoniale','marital'],['Nationalité','nationality'],['Ménage','household'],['Date de décès','death','date'],['Lieu d’inhumation','burial'],['Biographie / description','biography','textarea']];
 const extendedFields=[['Village d’origine','origine'],['Adresse','adresse'],['Acte de naissance (référence)','acte'],['CNI (référence)','cni'],['Génération','generation'],['Rang de naissance','rang'],['Enfance','enfance'],['Parcours scolaire','scolarite'],['Parcours professionnel','carriere'],['Activités','activites'],['Traits de caractère','caractere'],['Réalisations','realisations'],['Contribution à la famille / communauté','contribution'],['Distinctions','distinctions'],['Témoignages','temoignages'],['Souvenirs','souvenirs']];
+// Public census: only declarations reviewed by the administration become official.
+const censusGroups=[
+ ['Identité de la personne',[['name','Nom et prénoms complets','text',true],['sex','Sexe',['Masculin','Féminin','Non précisé'],true],['birth','Date de naissance','date'],['birthplace','Lieu de naissance'],['nationality','Nationalité'],['origine','Village d’origine'],['phone','Téléphone','tel'],['email','Adresse électronique','email']]],
+ ['Famille et filiation',[['head','Nom et prénoms complets du chef de famille','text',true],['family_name','Nom de la grande famille'],['parentage','Lien avec le chef de famille',['Chef de famille','Conjoint(e)','Enfant','Petit-enfant','Parent','Frère / sœur','Autre']],['father','Nom complet du père biologique'],['father_ref','Matricule du père (si connu)'],['mother','Nom complet de la mère biologique'],['mother_ref','Matricule de la mère (si connu)'],['spouses','Conjoints actuels (nom complet | matricule facultatif, un par ligne)','textarea'],['children','Enfants biologiques (nom complet | matricule facultatif, un par ligne)','textarea'],['marital','Situation matrimoniale',['Célibataire','Marié(e)','Union libre','Divorcé(e)','Séparé(e)','Veuf / veuve']],['household','Nom du chef de ménage'],['dependants','Nombre de personnes à charge','number']]],
+ ['Résidence et logement',[['residence','Localité de résidence actuelle','text',true],['region','Région'],['department','Département'],['commune','Commune / sous-préfecture'],['neighborhood','Quartier / secteur'],['adresse','Adresse ou repère du domicile'],['residency','Statut de résidence',['Permanent','Temporaire','Diaspora']],['arrival','Date d’installation','date'],['housing','Type d’occupation',['Propriétaire','Locataire','Hébergé(e)','Logement familial','Autre']],['household_size','Nombre de personnes dans le ménage','number'],['water','Source d’eau'],['electricity','Accès à l’électricité',['Oui','Non']]]],
+ ['État civil et documents',[['acte','Référence de l’acte de naissance'],['identity_type','Type de pièce',['CNI','Attestation d’identité','Passeport','Carte de résident','Extrait de naissance','Autre','Aucune']],['cni','Numéro de pièce d’identité (facultatif)'],['identity_expiry','Date d’expiration','date']]],
+ ['Études et activité',[['education','Niveau d’études',['Aucun','Préscolaire','Primaire','Secondaire','Technique / professionnel','Supérieur','Autre']],['diploma','Dernier diplôme obtenu'],['profession','Profession principale'],['employment','Situation professionnelle',['Salarié(e)','Fonctionnaire','Indépendant(e)','Commerçant(e)','Agriculteur','Artisan','Apprenti(e)','Élève / étudiant(e)','Retraité(e)','Sans emploi','Au foyer','Autre']],['workplace','Lieu de travail ou d’études'],['skills','Compétences / formation','textarea'],['activites','Activités agricoles, commerciales ou autres','textarea']]],
+ ['Vie communautaire et besoins',[['association','Association / mutuelle / coopérative'],['contribution','Responsabilité ou contribution communautaire','textarea'],['needs','Besoins et attentes (emploi, logement, eau, formation, assistance…)','textarea'],['emergency_name','Personne à contacter en cas d’urgence'],['emergency_phone','Téléphone de cette personne','tel']]],
+ ['Déclarant',[['declarant_type','Vous remplissez cette fiche',['Pour moi-même','Pour une personne que je représente légalement'],true],['declarant_name','Nom du représentant (si applicable)'],['declarant_phone','Téléphone du représentant','tel'],['observations','Informations complémentaires','textarea']]]
+];
+const censusFields=censusGroups.flatMap(g=>g[1]);
+const censusStates=[['pending','À vérifier'],['approved','Validée'],['refused','Rejetée']];
+const censusRef=id=>'REC-'+id.slice(0,12).toUpperCase();
+const censusName=v=>normalizeFamilyHead(v);
+const censusJSON=v=>{try{return JSON.parse(v||'{}')}catch{return {}}};
+const censusInput=([k,l,t,required],values={})=>{
+ const label=l+(required?' *':'');
+ if(Array.isArray(t))return '<label>'+esc(label)+'<select name="'+k+'" '+(required?'required':'')+'><option value="">Sélectionner</option>'+t.map(v=>'<option '+(v===values[k]?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';
+ if(t==='number')return '<label>'+esc(label)+'<input type="number" min="0" max="1000" name="'+k+'" value="'+esc(values[k]||'')+'"></label>';
+ return field(label,k,values[k]||'',t||'text',!!required);
+};
+const censusPublic=(token,values={},error='')=>publicHeader()+'<main class="public-content census-page"><div class="census-banner"><p class="eyebrow">Village de Bouakro · Commune de Diabo</p><h1>Recensement de la population</h1><p>Déclarez votre situation personnelle et familiale. Remplissez une fiche par personne. Le service est gratuit et ne nécessite pas de compte.</p></div><div class="card census-form"><p class="muted">Les champs marqués * sont obligatoires. Laissez les informations inconnues ou facultatives vides. Les dossiers sont vérifiés par la chefferie avant intégration au registre.</p>'+(error?'<div class="alert error" role="alert">'+esc(error)+'<p>Les champs saisis sont conservés. Sélectionnez à nouveau les fichiers et confirmez la déclaration.</p></div>':'')+'<form method="post" action="/recensement" enctype="multipart/form-data"><input type="hidden" name="census_csrf" value="'+esc(token)+'">'+censusGroups.map(([title,fields],i)=>sectionForm(String(i+1).padStart(2,'0'),title,'','<div class="formgrid">'+fields.map(x=>censusInput(x,values)).join('')+'</div>')).join('')+sectionForm('08','Photographies et pièces justificatives','Facultatif : PDF, DOCX, JPEG, PNG ou WebP. Maximum 10 fichiers et 10 Mo au total.','<label>Photographie d’identité (facultative)<input type="file" name="portrait" accept=".jpg,.jpeg,.png,.webp"></label><div class="record-upload"><label>Ajouter les pièces disponibles (extrait, CNI, diplôme…) <input type="file" name="documents" multiple accept=".pdf,.docx,.jpg,.jpeg,.png,.webp" data-record-files></label><p data-file-selection class="muted">Aucun fichier sélectionné.</p></div>')+'<div class="record-section"><h2>Déclaration et confidentialité</h2><p>Les données et pièces servent uniquement au recensement et à la gestion du registre familial. Elles ne sont pas publiées. Ne transmettez pas de documents de tiers sans autorisation. Pour toute rectification, contactez la chefferie.</p><label><input type="checkbox" class="check" name="consent" value="1" required> Je confirme l’exactitude des déclarations à ma connaissance et suis autorisé(e) à les transmettre.</label><button class="census-submit">Envoyer mon dossier de recensement</button></div></form></div></main>';
+
 export default {async fetch(req,env){
  const u=new URL(req.url), path=u.pathname.replace(/\/$/,'')||'/', parts=path.split('/').filter(Boolean);
  if(['/style.css','/app.js','/village.svg','/chef-bouakro.jpg','/chef-tenue-traditionnelle.jpg'].includes(path))return env.ASSETS.fetch(req);
@@ -235,7 +264,7 @@ export default {async fetch(req,env){
   throw new Err('Impossible de générer un code unique. Réessayez.',503);
  };
  const audit=(s,action,d)=>run('INSERT INTO bk_audit(actor,action,detail) VALUES(?,?,?)',s.role==='admin'?'admin':ref(s.member_id),action,String(d));
- let s=null,populationLoginToken=null;
+ let s=null,populationLoginToken=null,populationIdentifier='',censusRetry=null;
  try{
  assert(db,'D1 non configurée. Appliquez le schéma SQL.',503);
  const token=req.headers.get('cookie')?.match(/(?:^|;\s*)bk_session=([a-f0-9]{48})(?:;|$)/)?.[1];
@@ -251,9 +280,52 @@ export default {async fetch(req,env){
   if(source&&source!=='null')assert(source===u.origin,'Origine non autorisée',403);
   else if(referer){let origin;try{origin=new URL(referer).origin}catch{}assert(origin===u.origin,'Origine non autorisée',403)}
   const size=Number(req.headers.get('content-length')||0);assert(size<=12582912,'Fichier trop volumineux',413);
-  f=await req.formData();
-  if(path!=='/login'){assert(s,'Connectez-vous',401);assert(equal(pick(f,'csrf'),s.csrf),'Session invalide',403)}
+  if(path==='/recensement'){
+   // Cap chunked submissions too, before the multipart parser allocates the body.
+   const reader=req.body?.getReader();assert(reader,'Formulaire manquant.');
+   const chunks=[];let total=0;
+   while(true){const part=await reader.read();if(part.done)break;total+=part.value.byteLength;if(total>12582912){await reader.cancel();throw new Err('Dossier trop volumineux.',413);}chunks.push(part.value);}
+   try{f=await new Response(new Blob(chunks),{headers:{'content-type':req.headers.get('content-type')||''}}).formData()}catch{throw new Err('Format de formulaire invalide.');}
+  }else f=await req.formData();
+  if(path!=='/login'&&path!=='/recensement'){assert(s,'Connectez-vous',401);assert(equal(pick(f,'csrf'),s.csrf),'Session invalide',403)}
  }else assert(req.method==='GET','Méthode non autorisée',405);
+ if(path==='/recensement'){
+  const cookie=req.headers.get('cookie')?.match(/(?:^|;\s*)__Host-bk_census=([a-f0-9]{48})(?:;|$)/)?.[1];
+  const newCookie=t=>'__Host-bk_census='+t+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=7200';
+  if(!f){const t=cookie||random();return html(page('Recensement',censusPublic(t)),200,{'set-cookie':newCookie(t)});}
+  assert(cookie&&equal(pick(f,'census_csrf'),cookie),'Formulaire expiré. Revenez à la page Recensement.',403);
+  censusRetry={token:cookie,values:Object.fromEntries(censusFields.map(([k,l,t])=>[k,pick(f,k,t==='textarea'?4000:250)]))};
+  const cid=await digest('census:'+cookie);
+  const success=()=>html(page('Dossier transmis',publicHeader()+'<main class="public-content">'+card('<h1>Dossier transmis avec succès</h1><p>Votre déclaration est en attente de vérification administrative.</p><p>Référence du dossier : <strong>'+esc(censusRef(cid))+'</strong></p><p>Conservez cette référence. Aucun compte ou lien familial n’est créé avant validation.</p><div class="actions">'+btn('/recensement','Recenser une autre personne')+btn('/','Accueil')+'</div>')+'</main>'),200,{'set-cookie':newCookie(random())});
+  if(await one('SELECT id FROM bk_census WHERE id=?',cid))return success();
+  const rateKey='census:'+await digest(req.headers.get('CF-Connecting-IP')||'local'), t=Math.floor(Date.now()/3600000);
+  await run('INSERT INTO bk_rate VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN window=excluded.window THEN attempts+1 ELSE 1 END,window=excluded.window',rateKey,t);
+  assert((await one('SELECT attempts FROM bk_rate WHERE key=?',rateKey)).attempts<=30,'Trop de dépôts. Réessayez dans une heure.',429);
+  assert(chk(f,'consent'),'Confirmez la déclaration et l’autorisation de transmission.');
+  const data={};
+  for(const [k,l,type,required] of censusFields){
+   const v=pick(f,k,type==='textarea'?4000:250);
+   assert(!required||v,'Champ obligatoire : '+l);
+   if(v&&Array.isArray(type))assert(type.includes(v),'Valeur invalide : '+l);
+   if(v&&type==='date')assert(/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v,'Date invalide : '+l);
+   if(v&&type==='number')assert(/^\d+$/.test(v)&&Number(v)<=1000,'Nombre invalide : '+l);
+   if(v)data[k]=v;
+  }
+  assert(!data.birth||data.birth<=new Date().toISOString().slice(0,10),'Date de naissance future.');
+  assert(data.declarant_type!=='Pour une personne que je représente légalement'||data.declarant_name,'Indiquez le nom du représentant.');
+  const portrait=f.getAll('portrait').filter(x=>typeof x!=='string'&&x.name);assert(portrait.length<=1,'Une seule photographie de portrait.');
+  const prepared=await prepareRecordFiles(f,['portrait','documents']);
+  if(portrait.length)assert(prepared[0].mime.startsWith('image/'),'Le portrait doit être une image.');
+  prepared.forEach((x,i)=>{x.kind=portrait.length&&i===0?'portrait':'document'});
+  if(prepared.length)assert(env.city_r2,'Stockage des documents indisponible.',503);
+  const staged=[];
+  try{
+   for(const x of prepared){await env.city_r2.put(x.id,x.bytes,{httpMetadata:{contentType:x.mime}});staged.push(x);}
+   await db.batch([sql('INSERT INTO bk_census(id,name,head,data) VALUES(?,?,?,?)',cid,data.name,data.head,JSON.stringify(data)),...staged.map(x=>sql('INSERT INTO bk_census_files(id,census_id,filename,mime,bytes,kind) VALUES(?,?,?,?,?,?)',x.id,cid,x.name,x.mime,x.bytes.length,x.kind))]);
+  }catch(e){for(const x of staged){try{if(!await one('SELECT id FROM bk_census_files WHERE id=?',x.id))await env.city_r2.delete(x.id)}catch{}}if(await one('SELECT id FROM bk_census WHERE id=?',cid))return success();throw e;}
+  return success();
+ }
+
  if(path==='/login'&&f){
   const loginCookie=req.headers.get('cookie')?.match(/(?:^|;\s*)__Host-bk_login=([a-f0-9]{48})(?:;|$)/)?.[1];
   assert(loginCookie&&equal(pick(f,'login_csrf'),loginCookie),'Formulaire de connexion expiré. Revenez à l’accueil et réessayez.',403);
@@ -275,15 +347,17 @@ export default {async fetch(req,env){
    role='admin';
   }else{
    populationLoginToken=loginCookie;
-   const code=normalizeMemberCode(pick(f,'code',256)),familyHead=normalizeFamilyHead(pick(f,'head'));
+   populationIdentifier=pick(f,'head',250);
+   const code=normalizeMemberCode(pick(f,'code',256)),familyHead=normalizeFamilyHead(populationIdentifier),matricule=parseMatricule(populationIdentifier);
    assert(familyHead&&code,'Identifiants incorrects',401);
-   // Aggregate limit by normalized family head, even across distinct IPs.
-   const familyKey='login:family:'+await hmac(familyHead,env.CODE_PEPPER);
+   // Both identifier methods share the family's existing cross-IP throttle.
+   const target=matricule?await one('SELECT f.head FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.id=?',matricule):null;
+   const familyKey='login:family:'+await hmac(target?normalizeFamilyHead(target.head):matricule?'matricule:'+matricule:familyHead,env.CODE_PEPPER);
    await run('INSERT INTO bk_rate VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN window=excluded.window THEN attempts+1 ELSE 1 END,window=excluded.window',familyKey,t);
    const familyRate=await one('SELECT attempts FROM bk_rate WHERE key=?',familyKey);
    assert(familyRate.attempts<=50,'Trop de tentatives. Réessayez dans 15 minutes.',429);
    const m=await one('SELECT m.id,f.head FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.code_hash=? AND m.archived=0 AND f.archived=0',await hmac(code,env.CODE_PEPPER));
-   assert(m&&normalizeFamilyHead(m.head)===familyHead,'Identifiants incorrects',401);mid=m.id;
+   assert(m&&(matricule?m.id===matricule:normalizeFamilyHead(m.head)===familyHead),'Identifiants incorrects',401);mid=m.id;
   }
   const remember=role==='admin'&&chk(f,'remember')===1,ttl=remember?7*86400:8*3600;
   const csrfToken=role==='admin'?(await adminSessionPrefix(env))+random():random();
@@ -334,6 +408,168 @@ export default {async fetch(req,env){
   return new Response(obj.body,{headers:{...headers,'content-type':m.mime,'content-disposition':downloadDisposition(m,download||!previewable(m)||(m.mime==='application/pdf'&&!view))}});
  }
  assert(parts[0]===s.role,'Accès interdit',403);
+ if(mod==='recensements'){
+  assert(admin&&parts[0]==='admin','Accès réservé au Super Administrateur.',403);
+  const root='/admin/recensements';
+  const states=[['','Tous les dossiers'],...censusStates];
+  const labelStatus=v=>censusStates.find(x=>x[0]===v)?.[1]||v;
+  const pickDecision=(key,decisions)=>select('Décision','decision_'+key,censusStates,decisions[key]||'pending');
+  const approvedData=(d,decisions)=>Object.fromEntries(Object.entries(d).filter(([k])=>decisions[k]==='approved'));
+  const relationNames=(d)=>[['father',d.father,'parent','M',d.father_ref],['mother',d.mother,'parent','F',d.mother_ref],...String(d.spouses||'').split(/[\n;]/).map(n=>['spouses',n,'conjoint','']),...String(d.children||'').split(/[\n;]/).map(n=>['children',n,'enfant',''])].filter(x=>x[1]?.trim()).map(([key,n,k,sex,explicitRef])=>{const [name,inlineRef]=n.split('|');return {key,name:name.trim(),kind:k,sex,matricule:explicitRef||inlineRef?.trim()||''};});
+  // Exact unique match within the validated family; cross-family requires a verified name + matricule or reciprocal approved declaration.
+  const reconcile=async(familyId,apply=false,onlyId=null)=>{
+   const allMembers=await all('SELECT m.id,m.name,m.birth,m.sex,m.family_id FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.archived=0 AND f.archived=0');
+   const members=allMembers.filter(m=>m.family_id===familyId);
+   const allDossiers=await all("SELECT id,member_id,data,decisions,family_id FROM bk_census WHERE status='approved' ORDER BY created,id");
+   const dossiers=allDossiers.filter(x=>x.family_id===familyId);
+   const declarationsByMember=new Map();
+   for(const r of allDossiers){const list=declarationsByMember.get(r.member_id)||[];list.push(...relationNames(approvedData(censusJSON(r.data),censusJSON(r.decisions))));declarationsByMember.set(r.member_id,list);}
+   const edges=await all("SELECT r.parent,r.child,r.kind,m.sex FROM bk_relations r JOIN bk_members m ON m.id=r.parent WHERE r.parent IN (SELECT id FROM bk_members WHERE family_id=?) OR r.child IN (SELECT id FROM bk_members WHERE family_id=?)",familyId,familyId);
+   const messages=[];
+   for(const dossier of dossiers){
+    if(onlyId&&dossier.id!==onlyId)continue;
+    const source=members.find(m=>m.id===dossier.member_id);if(!source)continue;
+    const processed=new Set();
+    for(const declaration of relationNames(approvedData(censusJSON(dossier.data),censusJSON(dossier.decisions)))){
+     const {name,kind,sex,matricule}=declaration, signature=kind+'|'+censusName(name)+'|'+matricule;if(processed.has(signature))continue;processed.add(signature);
+     let matches=members.filter(m=>censusName(m.name)===censusName(name));
+     let msg='À vérifier : membre non trouvé dans cette famille.';
+     if(matricule){
+      const mid=parseMatricule(matricule);matches=allMembers.filter(m=>m.id===mid&&censusName(m.name)===censusName(name));
+      if(!matches.length)msg='À vérifier : matricule et nom ne correspondent pas.';
+     }else if(!matches.length){
+      const global=allMembers.filter(m=>censusName(m.name)===censusName(name));
+      if(global.length>1)msg='À vérifier : homonymes dans plusieurs familles.';
+      if(global.length===1){
+       const opposite=kind==='conjoint'?'conjoint':kind==='parent'?'enfant':'parent';
+       const reciprocal=(declarationsByMember.get(global[0].id)||[]).some(x=>x.kind===opposite&&censusName(x.name)===censusName(source.name)&&(x.matricule?parseMatricule(x.matricule)===source.id:allMembers.filter(m=>censusName(m.name)===censusName(source.name)).length===1));
+       if(reciprocal)matches=global;else msg='À vérifier : autre famille, confirmation réciproque ou matricule nécessaire.';
+      }
+     }
+     if(matches.length>1)msg='À vérifier : plusieurs homonymes.';
+     if(matches.length===1&&matches[0].id===source.id)msg='À vérifier : la personne se désigne elle-même.';
+     if(matches.length===1&&matches[0].id!==source.id){
+      const target=matches[0],a=kind==='parent'?target:kind==='enfant'?source:source.id<target.id?source:target,b=kind==='parent'?source:kind==='enfant'?target:source.id<target.id?target:source;
+      const core=kind==='conjoint'?'conjoint':'parent';
+      const targetSex=sexIndex(target.sex),slot=sexIndex(a.sex);
+      const same=edges.some(e=>e.parent===a.id&&e.child===b.id&&e.kind===core);
+      const reversed=edges.some(e=>e.parent===b.id&&e.child===a.id&&e.kind===core);
+      if(same||(core==='conjoint'&&reversed))msg='Lien enregistré.';
+      else if(sex&&targetSex!==2&&targetSex!==(sex==='M'?0:1))msg='À vérifier : sexe incompatible.';
+      else if(core==='parent'&&a.birth&&b.birth&&a.birth>=b.birth)msg='À vérifier : dates de naissance incompatibles.';
+      else if(core==='parent'&&slot!==2&&edges.some(e=>e.kind==='parent'&&e.child===b.id&&e.parent!==a.id&&sexIndex(e.sex)===slot))msg='À vérifier : lien parental existant incompatible.';
+      else if(!apply)msg='Correspondance unique à rapprocher.';
+      else try{
+       await db.batch([sql('INSERT OR IGNORE INTO bk_relations(parent,child,kind) VALUES(?,?,?)',a.id,b.id,core),sql('INSERT OR IGNORE INTO bk_relation_details(parent,child,kind,type,nature,notes) VALUES(?,?,?,?,?,?)',a.id,b.id,core,core==='parent'?'parent':'conjoint',core==='parent'?'biologique':'','Déclaration de recensement validée')]);
+       edges.push({parent:a.id,child:b.id,kind:core,sex:a.sex});msg='Lien enregistré.';
+      }catch{msg='À vérifier : conflit ou cycle de filiation.';}
+     }
+     messages.push([dossier.id,name,kind==='parent'?'Parent':kind==='enfant'?'Enfant':'Conjoint(e)',msg]);
+    }
+   }
+   return messages;
+  };
+  if(!id){
+   assert(!f,'Action invalide');
+   const filter=u.searchParams.get('status')||'', needle=q.trim().toLowerCase(), p=Math.max(1,Math.min(100000,Number(u.searchParams.get('page'))||1));
+   assert(states.some(([v])=>v===filter),'Filtre invalide');
+   const rows=await all("SELECT id,name,head,status,created,member_id FROM bk_census WHERE (?='' OR status=?) AND (lower(name) LIKE ? OR lower(head) LIKE ? OR id LIKE ? OR lower('REC-'||substr(id,1,12)) LIKE ?) ORDER BY created DESC,id DESC LIMIT 51 OFFSET ?",filter,filter,'%'+needle+'%','%'+needle+'%','%'+needle+'%','%'+needle+'%', (p-1)*50);
+   const counts=await all('SELECT status,COUNT(*) n FROM bk_census GROUP BY status');
+   const pg=n=>root+'?'+new URLSearchParams({status:filter,q,page:String(n)});
+   return render('Recensements',head('Recensements de la population',btn('/recensement','Formulaire public'))+'<div class="cards">'+censusStates.map(([k,l])=>'<a class="card dashboard-stat" href="'+root+'?status='+k+'"><div class="muted">'+esc(l)+'</div><div class="stat">'+(counts.find(x=>x.status===k)?.n||0)+'</div></a>').join('')+'</div>'+card('<form method="get" class="search">'+field('Nom, chef de famille ou référence','q',q)+select('Statut','status',states,filter)+'<button>Rechercher</button></form>'+table(['Référence','Personne','Chef de famille déclaré','Date','Statut','Action'],rows.slice(0,50).map(r=>[esc(censusRef(r.id)),esc(r.name),esc(r.head),esc(r.created),esc(labelStatus(r.status)),btn(root+'/'+r.id,'Consulter')]))+'<div class="actions">'+(p>1?btn(pg(p-1),'Précédent'):'')+(rows.length>50?btn(pg(p+1),'Suivant'):'')+'</div>'));
+  }
+  assert(/^[a-f0-9]{64}$/.test(id),'Dossier introuvable',404);
+  const dossier=await one('SELECT * FROM bk_census WHERE id=?',id);assert(dossier,'Dossier introuvable',404);
+  const docs=await all('SELECT * FROM bk_census_files WHERE census_id=? ORDER BY filename,id',id);
+  const data=censusJSON(dossier.data), previous=censusJSON(dossier.decisions), pathD=root+'/'+id;
+  if(sub==='document'){
+   assert(!f&&parts.length===5,'Action invalide');
+   const m=docs.find(x=>x.id===parts[4]);assert(m,'Document introuvable',404);
+   assert(env.city_r2,'R2 non configuré',503);const obj=await env.city_r2.get(m.id);assert(obj,'Document indisponible',404);
+   // Force untrusted uploads to be downloaded, not executed/rendered in the origin.
+   return new Response(obj.body,{headers:{...headers,'content-type':'application/octet-stream','content-disposition':downloadDisposition(m,true)}});
+  }
+  assert(!sub,'Page introuvable',404);
+  const families=await all('SELECT id,name,head FROM bk_families WHERE archived=0 ORDER BY name');
+  const suggested=families.filter(x=>censusName(x.head)===censusName(data.head));
+  const suggestedFamily=suggested.length===1?suggested[0]:suggested.filter(x=>data.family_name&&censusName(x.name)===censusName(data.family_name)).length===1?suggested.find(x=>censusName(x.name)===censusName(data.family_name)):null;
+  const candidates=(await all('SELECT m.id,m.name,m.birth,m.family_id,f.name family FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.archived=0 AND f.archived=0')).filter(m=>censusName(m.name)===censusName(data.name));
+  if(f){
+   const action=pick(f,'action');
+   if(action==='reconcile'){assert(dossier.status==='approved','Le dossier doit être intégré.');await reconcile(dossier.family_id,true);await audit(s,'Rapprochement recensement',id);return go(pathD);}
+   assert(dossier.status==='pending','Ce dossier a déjà été traité.',409);
+   const decisions={};
+   for(const k of [...Object.keys(data),...docs.map(m=>'file_'+m.id)]){
+    const v=pick(f,'decision_'+k)||previous[k]||'pending';assert(censusStates.some(([x])=>x===v),'Décision invalide');decisions[k]=v;
+   }
+   const note=pick(f,'note',4000);
+   if(action==='save'){await run("UPDATE bk_census SET decisions=?,note=? WHERE id=? AND status='pending'",JSON.stringify(decisions),note,id);await audit(s,'Contrôle recensement',id);return go(pathD);}
+   if(action==='refuse'){
+    assert(note,'Indiquez le motif du rejet.');
+    const rejected=Object.fromEntries(Object.keys(decisions).map(k=>[k,'refused']));
+    const r=await run("UPDATE bk_census SET decisions=?,note=?,status='refused',reviewed=CURRENT_TIMESTAMP WHERE id=? AND status='pending'",JSON.stringify(rejected),note,id);assert(r.meta.changes===1,'Dossier déjà traité',409);await audit(s,'Recensement rejeté',id);return go(pathD);
+   }
+   assert(action==='approve','Action invalide');
+   assert(Object.values(decisions).every(v=>v!=='pending'),'Validez ou rejetez chaque information et chaque document avant l’intégration.');
+   const d=approvedData(data,decisions);assert(d.name&&d.head,'Le nom de la personne et le chef de famille doivent être validés.');
+   const familyChoice=pick(f,'family_choice'), existingChoice=pick(f,'member_choice');
+   const newFamily=familyChoice==='new', chosen=newFamily?null:families.find(x=>String(x.id)===familyChoice);
+   assert(newFamily||chosen,'Sélectionnez la famille de rattachement.');
+   assert(!newFamily||suggested.length===0,'Une famille avec ce chef existe déjà. Sélectionnez-la ou corrigez la déclaration avant intégration.');
+   const newMember=existingChoice==='new', existing=newMember?null:candidates.find(x=>String(x.id)===existingChoice);
+   assert(newMember||existing,'Sélectionnez un membre existant ou la création d’un nouveau membre.');
+   assert(!existing||chosen&&existing.family_id===chosen.id,'Ce membre n’appartient pas à la famille sélectionnée.');
+   assert(!newMember||!chosen||!d.birth||!candidates.some(m=>m.family_id===chosen.id&&m.birth===d.birth),'Un membre de même nom et date de naissance existe dans cette famille. Sélectionnez sa fiche.');
+   const familyName=d.family_name||'Famille '+d.head;
+   const simple=Object.fromEntries(memberFields.filter(([l,k])=>k!=='death'&&k!=='burial'&&d[k]).map(([l,k])=>[k,d[k]]));
+   const extras=Object.fromEntries(extendedFields.filter(([l,k])=>d[k]).map(([l,k])=>[k,d[k]]));
+   // Persist the entire approved declaration in the dossier; only matching official fields populate member profile.
+   const oldExtra=existing?censusJSON((await one('SELECT data FROM bk_member_details WHERE member_id=?',existing.id))?.data):{};
+   const memberLookup=newMember?'(SELECT id FROM bk_members WHERE code_hash=?)':'?';
+   const applyImport=async(hash)=>{
+    const memberParam=newMember?hash:existing.id;
+    const statements=[sql('INSERT INTO bk_census_imports(census_id) VALUES(?)',id)];
+    if(newFamily){
+     statements.push(sql('INSERT INTO bk_families(name,head,neighborhood) SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM bk_families WHERE name=? AND head=? AND archived=0)',familyName,d.head,d.neighborhood||'',familyName,d.head));
+     statements.push(sql('UPDATE bk_census SET family_id=(SELECT id FROM bk_families WHERE name=? AND head=? AND archived=0 ORDER BY id LIMIT 1) WHERE id=?',familyName,d.head,id));
+    }else statements.push(sql('UPDATE bk_census SET family_id=? WHERE id=?',chosen.id,id));
+    if(newMember){
+     const cols=Object.keys(simple);
+     statements.push(sql('INSERT INTO bk_members(family_id,'+cols.join(',')+',status,consent,code_hash) SELECT family_id,'+cols.map(()=>'?').join(',')+",'Vivant',0,? FROM bk_census WHERE id=?",...Object.values(simple),hash,id));
+    }else {
+     const cols=Object.keys(simple);statements.push(sql('UPDATE bk_members SET '+cols.map(k=>k+'=?').join(',')+' WHERE id=?',...Object.values(simple),existing.id));
+    }
+    statements.push(sql('UPDATE bk_census SET member_id='+memberLookup+",status='approved',decisions=?,note=?,reviewed=CURRENT_TIMESTAMP WHERE id=? AND status='pending'",memberParam,JSON.stringify(decisions),note,id));
+    statements.push(sql('INSERT INTO bk_member_details(member_id,data) SELECT member_id,? FROM bk_census WHERE id=? ON CONFLICT(member_id) DO UPDATE SET data=excluded.data',JSON.stringify({...oldExtra,...extras}),id));
+    for(const m of docs.filter(x=>decisions['file_'+x.id]==='approved'))statements.push(sql('INSERT INTO bk_media(id,member_id,title,filename,mime,bytes,shared) SELECT ?,member_id,?,?,?,?,0 FROM bk_census WHERE id=?',m.id,(m.kind==='portrait'?'Portrait recensement : ':'Justificatif recensement : ')+m.filename,m.filename,m.mime,m.bytes,id));
+    // The import marker makes the transaction single-use. All D1 batch statements succeed or roll back.
+    return db.batch(statements);
+   };
+   let code=null;
+   if(newMember){const result=await issueMemberCode(applyImport);code=result.code;}else await applyImport(null);
+   const imported=await one('SELECT member_id,family_id FROM bk_census WHERE id=?',id);
+   await audit(s,'Recensement intégré',id+' / '+imported.member_id);
+   let warning='';try{await reconcile(imported.family_id,true);}catch{warning='<div class="alert">Fiche intégrée, mais certains liens nécessitent un rapprochement manuel.</div>';}
+   if(code){const m=await getMember(imported.member_id);return render('Recensement intégré',head('Recensement validé et intégré')+warning+credentialCard(code,m,'/admin/population/'+m.id)+btn(pathD,'Retour au dossier'));}
+   return go(pathD);
+  }
+  const pending=dossier.status==='pending';
+  const rows=censusGroups.map(([title,fields])=>{const filled=fields.filter(([k])=>data[k]);return filled.length?'<section class="census-review-section"><h2>'+esc(title)+'</h2>'+table(['Information','Déclaration','Décision'],filled.map(([k,l])=>[esc(l),'<div class="pre">'+esc(data[k])+'</div>',pending?pickDecision(k,previous):esc(labelStatus(previous[k]||'pending'))]))+'</section>':''}).join('');
+  const attachments='<section class="census-review-section"><h2>Documents transmis</h2>'+table(['Fichier','Taille','Document','Décision'],docs.map(m=>[esc((m.kind==='portrait'?'Portrait : ':'')+m.filename),esc(fileSize(m.bytes)),btn(pathD+'/document/'+m.id,'Ouvrir / télécharger'),pending?pickDecision('file_'+m.id,previous):esc(labelStatus(previous['file_'+m.id]||'pending'))]))+'</section>';
+  let body=head('Recensement · '+censusRef(id),btn(root,'Tous les dossiers')+print)+card('<h2>'+esc(data.name)+'</h2>'+detail([['Chef déclaré',data.head],['Statut',labelStatus(dossier.status)],['Déposé le',dossier.created],['Traité le',dossier.reviewed]])+(dossier.member_id?btn('/admin/population/'+dossier.member_id,'Fiche du membre')+btn('/admin/familles/'+dossier.family_id,'Famille rattachée'):''));
+  if(pending){
+   const autoMember=suggestedFamily&&data.birth?candidates.filter(m=>m.family_id===suggestedFamily.id&&m.birth===data.birth):[];
+   body+=card('<form method="post" action="'+pathD+'" class="census-review"><input type="hidden" name="csrf" value="'+esc(s.csrf)+'"><div class="actions census-review-tools"><button type="button" class="secondary" data-census-decision="approved">Tout valider</button><button type="button" class="secondary" data-census-decision="refused">Tout rejeter</button><button type="button" class="secondary" data-census-decision="pending">Tout remettre à vérifier</button></div>'+rows+attachments+'<section class="census-review-section"><h2>Rattachement familial proposé</h2><p>'+esc(suggestedFamily?'Correspondance détectée : '+suggestedFamily.name+' — '+suggestedFamily.head:suggested.length?'Plusieurs familles possibles : choisissez après vérification.':'Aucune famille correspondante : vous pouvez créer une nouvelle famille.')+'</p>'+select('Famille à rattacher','family_choice',[['','Choisir une famille'],...families.map(x=>[x.id,x.name+' — '+x.head]),['new','Créer une nouvelle famille']],suggestedFamily?.id||(!suggested.length?'new':''))+select('Fiche individuelle','member_choice',[['','Choisir après vérification'],...candidates.map(x=>[x.id,x.name+' · '+(x.birth||'Date inconnue')+' · '+x.family+' · '+ref(x.id)]),['new','Créer un nouveau membre']],autoMember.length===1?autoMember[0].id:candidates.length?'':'new')+'<p class="muted">Les liens déclarés et validés sont rapprochés sur les noms complets uniques. Entre familles, le matricule concordant ou une déclaration réciproque validée est exigé. Les homonymes et conflits restent à vérifier.</p>'+field('Note administrative / motif du rejet','note',dossier.note,'textarea')+'<div class="actions"><button name="action" value="save" class="secondary">Enregistrer les décisions</button><button name="action" value="approve" data-confirm="Intégrer définitivement les données approuvées au registre ?">Valider et intégrer</button><button name="action" value="refuse" class="danger" data-confirm="Rejeter définitivement tout ce dossier ?">Rejeter le dossier</button></div></section></form>');
+  }else{
+   body+=card(rows+attachments+detail([['Note administrative',dossier.note]]));
+   if(dossier.status==='approved'){
+    const messages=await reconcile(dossier.family_id,false,id);
+    body+=card('<h2>Rapprochement des liens familiaux</h2>'+table(['Nom déclaré','Lien','Résultat'],messages.map(([,n,k,m])=>[esc(n),esc(k),esc(m)]))+form(s,pathD,'<input type="hidden" name="action" value="reconcile">','Relancer le rapprochement'));
+   }
+  }
+  return render('Dossier de recensement',body);
+ }
+
  if(mod==='dashboard'){
   if(admin){
    // Independent static queries: one failing register must not hide the dashboard.
@@ -359,7 +595,7 @@ export default {async fetch(req,env){
    const notice=failed.length?'<div class="alert" role="status"><strong>Certains indicateurs n’ont pas pu être calculés.</strong><p>'+esc(failed.map(r=>r.title).join(', '))+'</p><p>Les autres registres restent accessibles. Vérifiez les journaux Cloudflare Pages et la structure D1. Aucun chiffre indisponible n’est remplacé par zéro.</p></div>':'';
    const tiles=figures.slice(0,6).map(r=>'<a class="card dashboard-stat" href="/admin/'+r.route+'"><div class="muted">'+esc(r.title)+'</div><div class="stat">'+(r.ok?esc(r.n.toLocaleString('fr-FR')):unavailable)+'</div><small>Voir le registre →</small></a>').join('');
    const finances=figures.slice(6).map(r=>card('<h3>'+esc(r.title)+'</h3><div class="price">'+(r.ok?esc(cash(r.n)):unavailable)+'</div>'+link('/admin/'+r.route,'Consulter le registre →'))).join('');
-   return render('Tableau de bord',head('Tableau de bord',btn('/admin/population/nouveau','+ Ajouter un membre'))+notice+'<div class="cards">'+tiles+'</div><div class="grid">'+finances+'</div>'+card('<h2>Accès rapides</h2><div class="actions">'+btn('/admin/familles','Familles')+btn('/admin/population','Population')+btn('/admin/cotisations','Cotisations Wave')+btn('/admin/paiements','Paiements')+'</div>'));
+   return render('Tableau de bord',head('Tableau de bord',btn('/admin/population/nouveau','+ Ajouter un membre'))+notice+'<div class="cards">'+tiles+'</div><div class="grid">'+finances+'</div>'+card('<h2>Accès rapides</h2><div class="actions">'+btn('/admin/recensements','Recensements à contrôler')+btn('/admin/familles','Familles')+btn('/admin/population','Population')+btn('/admin/cotisations','Cotisations Wave')+btn('/admin/paiements','Paiements')+'</div>'));
   }
   return render('Mon espace',head('Bienvenue, '+s.name)+card('<h2>Votre abonnement</h2><p>'+ (active(s)?'Actif jusqu’au '+esc(s.expiry):'Aucun abonnement actif')+'</p>'+btn('/population/abonnement','Gérer mon abonnement'))+'<div class="grid">'+[['profil','Ma fiche'],['descendants','Ma famille'],['cotisations','Participer aux activités'],['demandes','Mes demandes']].map(([k,v])=>card('<h3>'+esc(v)+'</h3>'+btn(base+'/'+k,'Consulter'))).join('')+'</div>');
  }
@@ -601,7 +837,24 @@ export default {async fetch(req,env){
   }
   if(f){
    assert(admin,'Lecture seule',403);
+   if(sub==='verifier-code'){
+    // Only authenticated administrators may verify a voluntarily supplied
+    // code against the selected member. No code or hash is rendered or logged.
+    assert(env.CODE_PEPPER?.length>=32,'Configuration de sécurité incomplète.',503);
+    const now=Math.floor(Date.now()/900000);
+    for(const [key,limit] of [['verify-member-code:admin',30],['verify-member-code:'+m.id,5]]){
+     await run('INSERT INTO bk_rate VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN window=excluded.window THEN attempts+1 ELSE 1 END,window=excluded.window',key,now);
+     assert((await one('SELECT attempts FROM bk_rate WHERE key=?',key)).attempts<=limit,'Limite de vérification atteinte. Réessayez dans 15 minutes.',429);
+    }
+    const candidate=normalizeMemberCode(pick(f,'verification_code',256));
+    const matches=!!(candidate&&m.code_hash&&equal(m.code_hash,await hmac(candidate,env.CODE_PEPPER)));
+    const activeFamily=!m.family_archived;
+    const result=!candidate?'Format du code invalide.':!m.code_hash?'Aucun code n’est enregistré pour ce membre.':matches?'Code reconnu pour ce membre.':'Code non reconnu pour ce membre. Vérifiez le dernier code délivré et la conservation de CODE_PEPPER.';
+    await audit(s,'Vérification code du membre',String(m.id)+' : '+(matches?'valide':'non reconnu'));
+    return render('Vérification de connexion',head('Diagnostic de connexion Population')+card('<div class="alert '+(matches&&activeFamily?'':'error')+'" role="status">'+esc(result)+'</div>'+detail([['Membre',m.name],['Nom du chef à saisir',m.head],['Matricule de connexion',ref(m.id)],['Famille',activeFamily?'Active':'Archivée — connexion refusée'],['Abonnement (échéance)',m.expiry||'Non souscrit']])+(matches&&activeFamily?'<p>Ce code et ce matricule permettent la connexion Population, sous réserve des limites anti-tentatives. Les droits de consultation et l’abonnement restent inchangés.</p>':'<p>Ne renouvelez le code qu’après vérification de l’identité du membre. Un renouvellement invalide son ancien code et ses sessions.</p>')+btn(memberPath+'#compte','Retour à la fiche')));
+   }
    if(sub==='code'){
+    assert(!m.family_archived,'La famille est archivée : rétablissez son accès avant de délivrer un code.',403);
     const {code}=await issueMemberCode(hash=>db.batch([sql('UPDATE bk_members SET code_hash=? WHERE id=?',hash,id),sql('DELETE FROM bk_sessions WHERE member_id=?',id)]));
     await audit(s,'Renouvellement code',id);return render('Code confidentiel',head('Nouveau code')+credentialCard(code,m,memberPath));
    }
@@ -665,7 +918,7 @@ export default {async fetch(req,env){
   const facts=await all("SELECT * FROM bk_records WHERE member_id=? AND archived=0 AND (module='faits' OR module='evenements') ORDER BY date",id);
   const media=await all('SELECT m.* FROM bk_media m LEFT JOIN bk_family_media fm ON fm.media_id=m.id LEFT JOIN bk_records r ON r.id=m.record_id WHERE m.member_id=? AND coalesce(fm.archived,0)=0 AND (m.record_id IS NULL OR r.archived=0) ORDER BY m.created DESC,m.id',id);
   const visible=admin?media:media.filter(x=>!x.record_id&&x.shared&&x.mime.startsWith('image/'));
-  const photos=visible.filter(x=>x.mime.startsWith('image/')),documents=visible.filter(x=>!x.mime.startsWith('image/'));
+  const photos=visible.filter(x=>x.mime.startsWith('image/')&&!x.title.startsWith('Justificatif recensement : ')),documents=visible.filter(x=>!photos.includes(x));
   await audit(s,'Consultation fiche',id);
   const photo=photos[0];
   const personFields=admin||m.id===s.member_id?memberFields:memberFields.filter(x=>!['phone','email','residence','household','death','burial'].includes(x[1]));
@@ -693,6 +946,11 @@ export default {async fetch(req,env){
     '<div class="member-narratives">'+long.map(([l,k])=>'<article><h3>'+esc(l)+'</h3><p class="pre record-description">'+esc(extendedData[k]||'—')+'</p></article>').join('')+'</div>',
     admin?btn(memberPath+'/details','Compléter la fiche')+btn('/admin/familles/'+m.family_id,'Tableau de bord familial'):'');
   }
+  if(admin){
+   // Existing installations may not yet have run migration 0004: retain access to old profiles.
+   let censusRows=[];try{censusRows=await all("SELECT id,data,decisions,reviewed FROM bk_census WHERE member_id=? AND status='approved' ORDER BY reviewed DESC",id)}catch(e){if(!/no such table/i.test(String(e.message)))throw e;}
+   if(censusRows.length)body+=memberSection('recensement','Informations validées du recensement','Déclarations vérifiées, réservées à l’administration.',censusRows.map(r=>{const d=censusJSON(r.data),decisions=censusJSON(r.decisions);return '<h3>'+link('/admin/recensements/'+r.id,censusRef(r.id))+' · '+esc(r.reviewed)+'</h3>'+memberDetails(censusFields.filter(([k])=>decisions[k]==='approved'&&d[k]).map(([k,l])=>[l,d[k]]));}).join(''));
+  }
   body+=memberSection('archives','Archives et faits familiaux rattachés','Archives liées à ce membre et à sa famille.',table(['Date','Titre','Catégorie','Description'],familyFacts.map(r=>[esc(r.date),admin?link('/admin/familles/'+m.family_id+'/'+(r.kind==='evenement'?'evenements':r.kind==='archive'?'documents':'faits')+'/'+r.id,r.title):esc(r.title),esc(r.category),'<div class="pre record-description">'+esc(r.description)+'</div>'])));
   const memberOptions=admin?await all('SELECT m.id,m.name,m.sex,f.name family FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.id<>? AND m.archived=0 ORDER BY m.name',id):[];
   const typeOptions='<label>Type de relation<select name="kind" required data-relation-type><option value="">Choisir un lien</option>'+categories.map(c=>'<optgroup label="'+esc(c)+'" data-category="'+esc(c)+'">'+catalog.filter(t=>t.category===c).map(t=>'<option value="'+esc(t.code)+'">'+esc(optionLabel(t))+'</option>').join('')+'</optgroup>').join('')+'</select></label>';
@@ -713,7 +971,7 @@ export default {async fetch(req,env){
    (admin&&u.searchParams.get('media')==='ok'?'<div class="record-success">Les fichiers ont été enregistrés dans la fiche.</div>':'')+
    '<div class="member-media-group"><h3>Photographies <span class="tag">'+photos.length+'</span></h3>'+photosGrid(photos,admin)+'</div>'+
    (admin?'<div class="member-media-group"><h3>Documents et pièces justificatives <span class="tag">'+documents.length+'</span></h3>'+recordFiles(documents,'Aucun document enregistré sur cette fiche.')+'</div>':'')+importForm);
-  if(admin)body+=memberSection('compte','Administration du compte','Gestion de l’accès et de l’archivage du membre.','<div class="member-account-grid"><div><h3>Abonnement</h3><p>'+esc(m.expiry||'Non souscrit')+'</p></div><div><h3>Code de connexion</h3>'+detail([['Chef de famille à saisir',m.head],['Matricule (référence)',ref(m.id)],['Code confidentiel',m.code_hash?'Enregistré — non consultable':'Non attribué'],['Famille',m.family_archived?'Archivée — connexion refusée':'Active']])+'<p class="muted">Si le code est perdu ou invalide, générez-en un nouveau après vérification de l’identité du membre.</p>'+form(s,memberPath+'/code','','Générer un nouveau code','data-confirm="Le code précédent et les sessions du membre seront révoqués. Continuer ?"')+'</div><div><h3>Archivage</h3><p class="muted">Conserver la fiche hors du registre actif.</p>'+form(s,memberPath+'/archive','','Archiver le membre','data-confirm="Archiver ce membre ?" class="member-archive-form"')+'</div></div>');
+  if(admin)body+=memberSection('compte','Administration du compte','Gestion de l’accès et de l’archivage du membre.','<div class="member-account-grid"><div><h3>Abonnement</h3><p>'+esc(m.expiry||'Non souscrit')+'</p></div><div><h3>Code de connexion</h3>'+detail([['Chef de famille à saisir',m.head],['Matricule de connexion',ref(m.id)],['Code confidentiel',m.code_hash?'Enregistré — non consultable':'Non attribué'],['Famille',m.family_archived?'Archivée — connexion refusée':'Active']])+'<p class="muted">Si le code est perdu ou invalide, générez-en un nouveau après vérification de l’identité du membre.</p>'+form(s,memberPath+'/verifier-code','<label>Code communiqué par le membre<input type="password" name="verification_code" autocomplete="off" required></label>','Vérifier le code sans le remplacer','class="member-code-verify"')+form(s,memberPath+'/code','','Générer un nouveau code','data-confirm="Le code précédent et les sessions du membre seront révoqués. Continuer ?"')+'</div><div><h3>Archivage</h3><p class="muted">Conserver la fiche hors du registre actif.</p>'+form(s,memberPath+'/archive','','Archiver le membre','data-confirm="Archiver ce membre ?" class="member-archive-form"')+'</div></div>');
   body+='</div>';
   return render(m.name,body);
  }
@@ -840,10 +1098,11 @@ export default {async fetch(req,env){
  }catch(e){
   const msg=e instanceof Err?e.message: /UNIQUE constraint/i.test(e.message)?'Enregistrement déjà existant.':/Cycle de filiation/.test(e.message)?'Cette relation créerait un cycle généalogique.':/no such table/i.test(e.message)?'Base D1 non initialisée : appliquez schema.sql.':'Une erreur est survenue. Vérifiez la configuration ou contactez l’administrateur.';
   if(!(e instanceof Err))console.error(e.message);
+  if(censusRetry&&e instanceof Err&&[400,413,429].includes(e.status))return html(page('Recensement',censusPublic(censusRetry.token,censusRetry.values,msg)),e.status);
   if(populationLoginToken&&e instanceof Err&&e.status===401&&msg==='Identifiants incorrects'){
    let description='BOUAKRO, une communauté unie autour de sa mémoire, de ses traditions et de son développement.';
    try{description=await env.city_kv?.get('bk:public:description')||description}catch{}
-   return html(page('Connexion Population',landing(false,populationLoginToken,description,false,msg),'home'),401);
+   return html(page('Connexion Population',landing(false,populationLoginToken,description,false,msg,normalizeMemberCode(populationIdentifier)?'':populationIdentifier),'home'),401);
   }
   const content=head('Attention')+'<div class="alert error">'+esc(msg)+'</div>'+btn(s?'/'+s.role+'/dashboard':'/','Retour');
   return html(s?shell(s,'Attention',content,path):page('Attention',publicHeader()+'<main class="public-content">'+content+'</main>'),e.status||500);

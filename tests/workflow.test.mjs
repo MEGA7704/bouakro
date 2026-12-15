@@ -402,3 +402,46 @@ test('Connexion Population : tolérance de saisie, aide, secret inchangé et con
  assert.doesNotMatch(profile,new RegExp(code));
  assert.equal(db.prepare('SELECT code_hash FROM bk_members WHERE id=?').get(member.id).code_hash,member.code_hash);
 });
+
+test('Connexion par matricule et diagnostic administratif sans réinitialisation du code',async()=>{
+ db.prepare('DELETE FROM bk_rate').run();
+ const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
+ const a=await csrf('/admin/dashboard',admin);
+ const famId=Number(db.prepare("INSERT INTO bk_families(name,head) VALUES(?,?)").run('Famille Diagnostic','Chef Diagnostic').lastInsertRowid);
+ const created=await req('/admin/population/nouveau',admin,{csrf:a,name:'Membre Diagnostic',family_id:String(famId),consent:'1',status:'Vivant'});
+ assert.equal(created.status,200);
+ const code=(await created.text()).match(/<h2>([0-9]{3}BK[0-9]{4})<\/h2>/)[1],m=db.prepare('SELECT id,code_hash FROM bk_members WHERE family_id=?').get(famId);
+ const id='BK-M-'+String(m.id).padStart(6,'0'),login=(head,code)=>req('/login','',{mode:'population',head,code});
+ const correct=await login(id,code);
+ assert.equal(correct.status,303);
+ assert.equal(correct.headers.get('location'),'/population/dashboard');
+ const pop=ck(correct);
+ assert.equal((await login('Chef Diagnostic',code)).status,303);
+ assert.equal((await login('',code)).status,401);
+ assert.equal((await login('BK-M-999999',code)).status,401);
+ assert.equal((await login(id,code.slice(0,-1)+'x')).status,401);
+ const endpoint='/admin/population/'+m.id+'/verifier-code';
+ const check=await req(endpoint,admin,{csrf:a,verification_code:code});assert.equal(check.status,200);
+ const checkHTML=await check.text();assert.match(checkHTML,/Code reconnu pour ce membre/);assert.doesNotMatch(checkHTML,new RegExp(code));assert.doesNotMatch(checkHTML,new RegExp(m.code_hash));
+ const bad=await req(endpoint,admin,{csrf:a,verification_code:code.slice(0,-1)+'x'});assert.match(await bad.text(),/Format du code invalide/);
+ const replacement=code.slice(0,-1)+(code.endsWith('0')?'1':'0');
+ const invalid=await req(endpoint,admin,{csrf:a,verification_code:replacement});assert.match(await invalid.text(),/Code non reconnu pour ce membre/);
+ const p=await csrf('/population/dashboard',pop);
+ assert.equal((await req(endpoint,pop,{csrf:p,verification_code:code})).status,403);
+ assert.equal((await req(endpoint,admin,{csrf:'bad',verification_code:code})).status,403);
+ assert.equal(db.prepare('SELECT code_hash FROM bk_members WHERE id=?').get(m.id).code_hash,m.code_hash);
+ assert.equal((await req('/population/dashboard',pop)).status,200);
+ // The family limit is shared for both identifiers (no bypass by matricule).
+ const {createHmac}=await import('node:crypto');
+ const key='login:family:'+createHmac('sha256',env.CODE_PEPPER).update('chef diagnostic').digest('hex');
+ db.prepare('INSERT OR REPLACE INTO bk_rate VALUES(?,?,?)').run(key,Math.floor(Date.now()/900000),50);
+ assert.equal((await login(id,code)).status,429);
+ db.prepare('DELETE FROM bk_rate').run();
+ db.prepare('UPDATE bk_families SET archived=1 WHERE id=?').run(famId);
+ assert.equal((await login(id,code)).status,401);
+ assert.equal((await req('/admin/population/'+m.id+'/code',admin,{csrf:a})).status,403);
+ const archived=await req(endpoint,admin,{csrf:a,verification_code:code});
+ assert.match(await archived.text(),/Archivée — connexion refusée/);
+ db.prepare('UPDATE bk_families SET archived=0 WHERE id=?').run(famId);
+ assert.equal((await login(id,code)).status,303);
+});

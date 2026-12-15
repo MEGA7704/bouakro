@@ -60,3 +60,8 @@ for(const form of document.querySelectorAll('.member-relation-form')){
   if(Array.from(member.options).some(o=>o.value===prior))member.value=prior;
  });
 }
+
+document.addEventListener('click',e=>{
+ const btn=e.target.closest('[data-census-decision]');if(!btn)return;
+ btn.closest('form')?.querySelectorAll('select[name^="decision_"]').forEach(s=>{s.value=btn.dataset.censusDecision});
+});
