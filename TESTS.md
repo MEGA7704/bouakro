@@ -71,3 +71,8 @@ Six scénarios passent : nouvelle structure de fiche, biographies existantes, im
 - Présence unique des champs, identité séparée et nom complet dérivé, âge calculé ou estimé, validation des coordonnées GPS, choix multiples sans doublon.
 - Réception des informations dans le contrôle administratif, refus d'une identité partiellement validée, intégration du nom complet et des informations approuvées, exclusion des informations rejetées de la fiche, confidentialité du suivi public.
 - Compatibilité des anciens dossiers et des formulaires V1.3.8/9 testée par les parcours précédents.
+
+## V1.3.11 — Réorganisation et saisie conditionnelle
+- 15 sections, valeurs modifiables par défaut, suppression des seuls champs publics non reconduits, maintien des informations historiques.
+- Contrôles serveur CMU, GPS, listes structurées et patrimoine; maximum 10 fichiers et 5 Mo par fichier; pièces identifiées par catégorie.
+- Validation administrative, intégration des déclarations et rapprochement du grand-parent via le parent, confidentialité des pièces et du suivi.

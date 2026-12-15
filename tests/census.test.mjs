@@ -107,7 +107,7 @@ test('Suivi public : ancien numéro, confidentialité, référence inconnue ou a
 test('Formulaire enrichi : rubriques sans doublons, identité séparée, âge dérivé, besoins multiples, validation et confidentialité',async()=>{
  db.prepare("DELETE FROM bk_rate WHERE key LIKE 'census:%'").run();
  const page=await req('/recensement'),markup=await page.text();
- for(const name of ['surname','given_names','maiden_name','origin_country','origin_region','phone_secondary','identity_issue','identity_place','birth_registration_year','civil_registry','voter_card','social_security','available_documents','father_status','mother_status','father_origin','mother_origin','guardian_name','previous_residence','arrival_reason','gps','disability','functional_difficulty','assistance_need','cmu','other_health_cover','health_access','social_aid','vulnerability','social_support','dwelling_type','room_count','household_size','wall_material','roof_type','floor_type','energy_source','water','toilet_type','wastewater','waste_management','internet','mutual','cooperative','women_group','youth_group','community_role','customary_role','religious_role','community_availability','owns_house','owns_urban_land','owns_farm_land','owns_farm','owns_commercial','owns_business','property_locations','property_rights','property_documents','emergency_relation','emergency_residence','suggestions']){
+ for(const name of ['surname','given_names','maiden_name','origin_country','origin_region','phone_secondary','identity_issue','identity_place','birth_registration_year','civil_registry','father_status','mother_status','father_origin','mother_origin','guardian_name','arrival_reason','disability','functional_difficulty','assistance_need','cmu','health_access','social_aid','vulnerability','social_support','dwelling_type','room_count','household_size','wall_material','roof_type','floor_type','energy_source','water','toilet_type','wastewater','waste_management','internet','community_role','customary_role','community_availability','owns_house','owns_urban_land','owns_farm_land','owns_farm','owns_business','property_documents','emergency_relation','emergency_residence','suggestions','gps_lat','gps_lon','identity_front','identity_back','birth_certificate','cmu_number','cmu_front','cmu_back','paternal_grandfather','paternal_grandmother','maternal_grandfather','maternal_grandmother','religious_affiliation','farm_land_location','farm_location','association_membership','mutual_membership','cooperative_membership','women_group_membership','youth_group_membership']){
   assert.equal((markup.match(new RegExp('name="'+name+'"','g'))||[]).length,1,name);
  }
  assert.equal((markup.match(/name="name"/g)||[]).length,0);
@@ -138,4 +138,49 @@ test('Formulaire enrichi : rubriques sans doublons, identité séparée, âge d�
  const status=await track(trackingRef(record));assert.equal(status.status,200);assert.doesNotMatch(await status.text(),/Nouveau Yann Test|Bibliothèque villageoise|7\.7000|0100000000/);
  const unknownAge=await submit({surname:'Nouveau',given_names:'Âge inconnu',head:'Chef Nouveau',estimated_age:'47'});
  assert.equal(JSON.parse(unknownAge.data).estimated_age,'47');
+});
+
+test('V1.3.11 : quinze rubriques, listes dynamiques, CMU conditionnelle, fichiers typés, rapprochement des grands-parents',async()=>{
+ db.prepare("DELETE FROM bk_rate WHERE key LIKE 'census:%'").run();
+ const page=await req('/recensement'),markup=await page.text();
+ assert.equal((markup.match(/class="record-step"/g)||[]).length,15);
+ assert.match(markup,/name="nationality" type="text" value="IVOIRIENNE"/);
+ assert.match(markup,/name="origine" type="text" value="BOUAKRO"/);
+ assert.match(markup,/name="origin_country" type="text" value="COTE D’Ivoire"|name="origin_country" type="text" value="COTE D’IVOIRE"/);
+ assert.match(markup,/data-census-condition="cmu" data-census-value="Oui" hidden/);
+ assert.match(markup,/data-census-condition="owns_farm_land" data-census-value="!Aucune" hidden/);
+ assert.match(markup,/data-census-add/);
+ for(const k of ['voter_card','social_security','family_name','estimated_age','other_health_cover','owns_commercial','previous_residence','property_rights'])assert.doesNotMatch(markup,new RegExp('name="'+k+'"'));
+ const oldParent=db.prepare("SELECT * FROM bk_members WHERE name='KOUAKOU FILS' COLLATE NOCASE").get();
+ const head=db.prepare('SELECT head FROM bk_families WHERE id=?').get(oldParent.family_id).head;
+ const grand=db.prepare("INSERT INTO bk_members(family_id,name,sex,birth) VALUES(?,?,?,?)").run(oldParent.family_id,'Kouakou Aïeule','Féminin','1974-01-01').lastInsertRowid;
+ const modernPost=async(fields={},docs=[])=>{
+  const p=await req('/recensement'),f=new FormData();
+  for(const [k,v] of Object.entries({...base,census_version:'1311',surname:'Kouakou',given_names:'Petit Test',head,birth:'2022-01-01',...fields,census_csrf:token(await p.text(),'census_csrf')})){if(Array.isArray(v))v.forEach(x=>f.append(k,x));else f.set(k,v);}
+  for(const [slot,name,bytes] of docs)f.append(slot,new Blob([bytes]),name);
+  return req('/recensement',ck(p),f);
+ };
+ const hiddenDoc=await modernPost({cmu:'Non'},[['cmu_front','carte.pdf','%PDF-1.4']]);assert.equal(hiddenDoc.status,400);
+ const oversize=new Uint8Array(5*1024*1024+1);oversize.set(new TextEncoder().encode('%PDF-1.4'));
+ const big=await modernPost({},[['documents','gros.pdf',oversize]]);assert.equal(big.status,413);
+ const many=await modernPost({},Array.from({length:11},(_,i)=>['documents','f'+i+'.pdf','%PDF-1.4']));assert.equal(many.status,400);
+ const noName=await modernPost({spouses_name:[''],spouses_ref:['BK-M-000001']});assert.equal(noName.status,400);
+ const record=await modernPost({father:oldParent.name,paternal_grandmother:'Kouakou Aïeule',cmu:'Oui',cmu_number:'CMU-TEST',owns_farm_land:'Une parcelle en jachère',farm_land_location:'Secteur de test',owns_farm:'Aucune',farm_location:'à ignorer',gps_lat:'7.7',gps_lon:'-5.2',association_membership:'Oui',association_name:'Association test',children_name:['Enfant A','Enfant B'],children_ref:['','']},[['portrait','portrait.jpg',new Uint8Array([255,216,255,217])],['identity_front','recto.pdf','%PDF-1.4'],['identity_back','verso.pdf','%PDF-1.4'],['birth_certificate','acte.pdf','%PDF-1.4'],['cmu_front','cmu.pdf','%PDF-1.4']]);
+ assert.equal(record.status,200,await record.clone().text());
+ const dossier=db.prepare("SELECT * FROM bk_census WHERE name='Kouakou Petit Test'").get(),data=JSON.parse(dossier.data);
+ assert.equal(data.cmu_number,'CMU-TEST');assert.equal(data.farm_location,undefined);assert.equal(data.farm_land_location,'Secteur de test');assert.equal(data.children,'Enfant A\nEnfant B');assert.equal(data.gps,'7.7, -5.2');assert.equal(data.association,'Association test');
+ const docs=db.prepare('SELECT * FROM bk_census_files WHERE census_id=?').all(dossier.id);
+ assert.equal(docs.length,5);assert.ok(docs.some(x=>x.filename.startsWith('Carte CMU - recto')));assert.ok(docs.some(x=>x.kind==='portrait'));
+ const adminPage=await req('/?connexion=admin'),login=await req('/login',ck(adminPage),{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD,login_csrf:token(await adminPage.text(),'login_csrf')});
+ assert.equal(login.status,303);const admin=ck(login),a=token(await (await req('/admin/dashboard',admin)).text(),'csrf'),path='/admin/recensements/'+dossier.id;
+ const review=await req(path,admin);assert.match(await review.text(),/Carte CMU - recto/);
+ const approve=await req(path,admin,{csrf:a,action:'approve',family_choice:String(oldParent.family_id),member_choice:'new',...decisions(dossier)});assert.equal(approve.status,200,await approve.clone().text());
+ const imported=db.prepare('SELECT * FROM bk_census WHERE id=?').get(dossier.id);
+ assert.ok(db.prepare("SELECT 1 ok FROM bk_relations WHERE parent=? AND child=? AND kind='parent'").get(oldParent.id,imported.member_id));
+ assert.ok(db.prepare("SELECT 1 ok FROM bk_relations WHERE parent=? AND child=? AND kind='parent'").get(grand,oldParent.id));
+ assert.equal(db.prepare("SELECT 1 ok FROM bk_relations WHERE parent=? AND child=? AND kind='parent'").get(grand,imported.member_id),undefined);
+ const profile=await req('/admin/population/'+imported.member_id,admin);assert.match(await profile.text(),/CMU-TEST/);
+ const tracking=await track(trackingRef(dossier));assert.doesNotMatch(await tracking.text(),/CMU-TEST|Association test|Secteur de test/);
+ const withoutCMU=await modernPost({given_names:'Sans CMU',cmu:'Non',cmu_number:'INTERDIT',owns_farm_land:'Aucune',farm_land_location:'INTERDIT'});assert.equal(withoutCMU.status,200);
+ const clean=JSON.parse(db.prepare("SELECT data FROM bk_census WHERE name='Kouakou Sans CMU'").get().data);assert.equal(clean.cmu_number,undefined);assert.equal(clean.farm_land_location,undefined);
 });

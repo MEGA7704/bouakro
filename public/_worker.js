@@ -171,12 +171,7 @@ const memberDetails=entries=>'<dl class="member-details">'+entries.map(([label,v
 const memberMediaLinks=(m,admin)=>admin?fileLinks(m):'<a class="btn secondary" href="/media/'+esc(m.id)+'?view=1" target="_blank" rel="noopener noreferrer">Consulter ↗</a>';
 const photosGrid=(rows,admin)=>rows.length?'<div class="member-photo-grid">'+rows.map(m=>'<article class="member-photo"><a class="member-photo-preview" href="/media/'+esc(m.id)+'?view=1" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="/media/'+esc(m.id)+'" alt="'+esc(m.title||m.filename)+'"></a><div class="member-photo-meta"><strong>'+esc(m.title||m.filename)+'</strong><small>'+esc(m.filename)+' · '+esc(fileSize(m.bytes))+'</small>'+(admin?'<span class="member-visibility">'+(m.shared?'Image partagée avec les proches autorisés':'Privé')+'</span>':'')+memberMediaLinks(m,admin)+'</div></article>').join('')+'</div>':'<p class="record-empty">Aucune photographie enregistrée.</p>';
 const sectionForm=(number,title,subtitle,body)=>'<section class="record-section"><div class="record-section-head"><span class="record-step">'+number+'</span><div><h2>'+esc(title)+'</h2><p>'+esc(subtitle)+'</p></div></div>'+body+'</section>';
-async function prepareRecordFiles(formData,fields=['documents']){
- const files=fields.flatMap(k=>formData.getAll(k)).filter(x=>typeof x!=='string'&&x.name);
- assert(files.length<=10,'Maximum 10 pièces jointes par envoi.');
- assert(files.reduce((n,f)=>n+f.size,0)<=10*1024*1024,'Maximum 10 Mo par envoi.',413);
- const prepared=[];
- for(const file of files){
+async function prepareOneRecordFile(file){
   const extension=file.name.split('.').pop().toLowerCase(), mime=recordFileTypes[extension];
   assert(mime&&file.size>0,'Format non pris en charge : PDF, DOCX, JPEG, PNG ou WebP.');
   const bytes=new Uint8Array(await file.arrayBuffer());
@@ -184,9 +179,13 @@ async function prepareRecordFiles(formData,fields=['documents']){
   const valid=mime==='application/pdf'?ascii(0,5)==='%PDF-':mime==='image/jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:mime==='image/png'?bytes.slice(0,8).join(',')==='137,80,78,71,13,10,26,10':mime==='image/webp'?ascii(0,4)==='RIFF'&&ascii(8,12)==='WEBP':bytes[0]===80&&bytes[1]===75&&bytes[2]===3&&bytes[3]===4&&new TextDecoder('latin1').decode(bytes).includes('word/document.xml');
   assert(valid,'Le contenu du fichier ne correspond pas au format annoncé : '+file.name);
   const name=file.name.replace(/[\x00-\x1f\x7f]/g,'').slice(0,220)||'document.'+extension;
-  prepared.push({id:random(),name,mime,bytes});
- }
- return prepared;
+ return {id:random(),name,mime,bytes};
+}
+async function prepareRecordFiles(formData,fields=['documents']){
+ const files=fields.flatMap(k=>formData.getAll(k)).filter(x=>typeof x!=='string'&&x.name);
+ assert(files.length<=10,'Maximum 10 pièces jointes par envoi.');
+ assert(files.reduce((n,f)=>n+f.size,0)<=10*1024*1024,'Maximum 10 Mo par envoi.',413);
+ const prepared=[];for(const file of files)prepared.push(await prepareOneRecordFile(file));return prepared;
 }
 function downloadDisposition(m,download){
  const ext=Object.keys(recordFileTypes).find(k=>recordFileTypes[k]===m.mime)||'bin';
@@ -223,7 +222,11 @@ const extendedFields=[['Village d’origine','origine'],['Adresse','adresse'],['
 // Public census: only declarations reviewed by the administration become official.
 const censusYesNo=['Oui','Non','Ne sait pas','Préfère ne pas répondre'];
 const censusNeeds=['Accès à l’eau potable','Accès à l’électricité','Accès aux soins de santé','Éducation et formation','Emploi','Financement d’activités économiques','Logement','Sécurité','Aménagement des routes','Assainissement','Assistance sociale'];
-const censusGroups=[
+const censusFarmLand=['Un terrain agricole de 5 hectares non cultivé','Une parcelle en jachère','Une terre agricole héritée des parents','Une parcelle mise à la disposition d’un autre cultivateur','Aucune'];
+const censusFarm=['Une plantation de cacao','Une plantation d’anacarde','Une exploitation de manioc','Une ferme avicole','Une exploitation maraîchère','Une ferme d’élevage bovin','Aucune'];
+const censusFileLabels={portrait:'Portrait',identity_front:'Pièce d’identité - recto',identity_back:'Pièce d’identité - verso',birth_certificate:'Acte de naissance',cmu_front:'Carte CMU - recto',cmu_back:'Carte CMU - verso'};
+const censusDefaults={nationality:'IVOIRIENNE',origin_country:'COTE D’IVOIRE',origine:'BOUAKRO'};
+const censusLegacyGroups=[
  ['Identité de la personne',[
   ['surname','Nom de famille','text',true],['given_names','Prénoms','text',true],['maiden_name','Nom de jeune fille (si applicable)'],['sex','Sexe',['Masculin','Féminin','Non précisé'],true],['birth','Date de naissance','date'],['estimated_age','Âge (si date de naissance inconnue)','number'],['birthplace','Lieu de naissance'],['nationality','Nationalité'],['origin_country','Pays d’origine'],['origin_region','Région d’origine'],['origine','Village d’origine'],['phone','Numéro de téléphone principal','tel'],['phone_secondary','Numéro de téléphone secondaire','tel'],['email','Adresse électronique','email']]],
  ['Situation administrative',[
@@ -249,26 +252,79 @@ const censusGroups=[
  ['Besoins et attentes de la population',[
   ['needs_priorities','Besoins prioritaires (plusieurs choix possibles)','multi'],['needs','Autres préoccupations','textarea'],['suggestions','Suggestions pour le développement de la localité','textarea']]],
  ['Déclarant',[
-  ['declarant_type','Vous remplissez cette fiche',['Pour moi-même','Pour une personne que je représente légalement'],true],['declarant_name','Nom du représentant (si applicable)'],['declarant_phone','Téléphone du représentant','tel'],['observations','Informations complémentaires','textarea']]]
+  ['declarant_type','Qualité de la personne remplissant la fiche',['Pour moi-même','Pour une personne que je représente légalement'],true],['declarant_name','Nom du représentant (si applicable)'],['declarant_phone','Téléphone du représentant','tel'],['observations','Informations complémentaires','textarea']]]
 ];
-const censusFields=censusGroups.flatMap(g=>g[1]);
-// A legacy declaration from V1.3.8/9 has only "name". Do not split it by guessing.
-const legacyCensusName=['name','Nom et prénoms complets (ancien formulaire)'];
-const censusReviewGroups=data=>censusGroups.map(([title,fields],i)=>[title,i===0&&data.name?[legacyCensusName,...fields]:fields]);
+const censusGroups=[
+ ['Identité de la personne',[
+  ['surname','Nom de famille','text',true],['given_names','Prénoms','text',true],['maiden_name','Nom de jeune fille (si applicable)'],['sex','Sexe',['Masculin','Féminin','Non précisé'],true],['birth','Date de naissance','date'],['birthplace','Lieu de naissance'],['portrait','Photo d’identité (facultative)','file'],['nationality','Nationalité'],['origin_country','Pays d’origine'],['origin_region','Région d’origine'],['origine','Village d’origine'],['phone','Numéro de téléphone principal','tel'],['phone_secondary','Numéro de téléphone secondaire','tel'],['email','Adresse électronique','email']]],
+ ['Situation administrative',[
+  ['identity_type','Type de pièce d’identité',['CNI','Attestation d’identité','Passeport','Carte de résident','Extrait de naissance','Autre','Aucune']],['cni','Numéro de la pièce d’identité (facultatif)'],['identity_issue','Date de délivrance','date'],['identity_expiry','Date d’expiration','date'],['identity_place','Lieu de délivrance'],['identity_front','Importer le recto de la pièce','file'],['identity_back','Importer le verso de la pièce','file'],['acte','Numéro de l’acte de naissance'],['birth_registration_year','Année de déclaration de naissance','year'],['civil_registry','Centre d’état civil'],['birth_certificate','Importer l’acte de naissance','file']]],
+ ['Filiation et origine familiale',[
+  ['father','Nom et prénoms du père biologique'],['father_status','Situation du père',['Vivant','Décédé','Inconnue']],['father_origin','Village d’origine du père'],['father_ref','Matricule du père (si connu)'],['mother','Nom et prénoms de la mère biologique'],['mother_status','Situation de la mère',['Vivante','Décédée','Inconnue']],['mother_origin','Village d’origine de la mère'],['mother_ref','Matricule de la mère (si connu)'],['paternal_grandfather','Nom et prénoms du grand-père paternel'],['paternal_grandmother','Nom et prénoms de la grand-mère paternelle'],['maternal_grandfather','Nom et prénoms du grand-père maternel'],['maternal_grandmother','Nom et prénoms de la grand-mère maternelle'],['head','Nom et prénoms complets du chef / responsable de famille','text',true],['parentage','Lien avec le chef de famille',['Chef de famille','Conjoint(e)','Enfant','Petit-enfant','Parent','Frère / sœur','Autre']],['guardian_name','Nom et prénoms du tuteur légal (si applicable)']]],
+ ['Situation matrimoniale et ménage',[
+  ['marital','Situation matrimoniale',['Célibataire','Marié(e)','Union libre','Divorcé(e)','Séparé(e)','Veuf / veuve']],['spouses','Liste des conjoints actuels','relations'],['children','Liste des enfants biologiques','relations'],['household','Nom du chef de ménage'],['dependants','Nombre de personnes à charge','number']]],
+ ['Situation résidentielle',[
+  ['residence','Lieu de résidence habituel','text',true],['region','Région de résidence'],['department','Département'],['commune','Commune / sous-préfecture'],['neighborhood','Quartier / secteur'],['adresse','Adresse ou repère du domicile'],['residency','Statut de résidence',['Permanent','Temporaire','Non-résident','Diaspora']],['arrival','Date d’installation dans la localité','date'],['arrival_reason','Motif d’installation','textarea'],['housing','Statut d’occupation du logement',['Propriétaire','Locataire','Hébergé(e)','Logement familial','Logement de fonction','Autre']],['gps','Localisation GPS (facultative)','gps']]],
+ ['Caractéristiques du logement',[
+  ['dwelling_type','Type d’habitation',['Maison individuelle','Appartement','Cour commune','Habitation traditionnelle','Habitation précaire','Autre']],['room_count','Nombre de pièces','number'],['household_size','Nombre d’occupants du logement / ménage','number'],['wall_material','Matériaux des murs',['Béton / parpaings','Briques','Terre / banco','Bois','Autre']],['roof_type','Type de toiture',['Tôle','Tuile','Béton','Chaume','Autre']],['floor_type','Type de sol',['Carrelage','Ciment','Terre battue','Autre']],['electricity','Accès à l’électricité',['Oui','Non']],['energy_source','Source d’énergie principale'],['water','Source d’approvisionnement en eau potable'],['toilet_type','Type de toilettes',['WC avec chasse','Latrines','Toilettes partagées','Aucune','Autre']],['wastewater','Mode d’évacuation des eaux usées'],['waste_management','Mode de gestion des ordures ménagères'],['internet','Accès à Internet',censusYesNo]]],
+ ['Études et activité professionnelle',[
+  ['education','Niveau d’études',['Aucun','Préscolaire','Primaire','Secondaire','Technique / professionnel','Supérieur','Autre']],['diploma','Dernier diplôme obtenu'],['profession','Profession principale'],['employment','Situation professionnelle',['Salarié(e)','Fonctionnaire','Indépendant(e)','Commerçant(e)','Agriculteur','Artisan','Apprenti(e)','Élève / étudiant(e)','Retraité(e)','Sans emploi','Au foyer','Autre']],['workplace','Lieu de travail ou d’études'],['skills','Compétences / formation','textarea'],['activites','Activités agricoles, commerciales ou autres','textarea']]],
+ ['Situation sanitaire et sociale (facultatif)',[
+  ['disability','Situation de handicap',censusYesNo],['functional_difficulty','Type de handicap ou difficulté fonctionnelle (sans diagnostic médical)','textarea'],['assistance_need','Besoin d’assistance particulière','textarea'],['cmu','Couverture maladie universelle (CMU)',censusYesNo],['cmu_number','Numéro de CMU'],['cmu_front','Importer le recto de la carte CMU','file'],['cmu_back','Importer le verso de la carte CMU','file'],['health_access','Accès aux services de santé',['Facile','Difficile','Aucun accès','Préfère ne pas répondre']],['social_aid','Bénéficiaire d’une assistance sociale',censusYesNo],['vulnerability','Situation de vulnérabilité (si vous souhaitez la préciser)','textarea'],['social_support','Besoin d’accompagnement social',censusYesNo]]],
+ ['Participation communautaire',[
+  ['association','Appartenance à une association','membership'],['mutual','Appartenance à une mutuelle de développement','membership'],['cooperative','Appartenance à une coopérative','membership'],['women_group','Appartenance à un groupement de femmes','membership'],['youth_group','Appartenance à une organisation de jeunesse','membership'],['community_role','Responsabilité communautaire exercée'],['customary_role','Fonction coutumière'],['religious_affiliation','Appartenance religieuse (déclaration facultative)'],['community_availability','Disponibilité pour les activités communautaires',['Disponible','Selon les disponibilités','Non disponible','Préfère ne pas répondre']],['contribution','Domaine de contribution au développement local','textarea']]],
+ ['Situation foncière et patrimoniale (facultatif)',[
+  ['owns_house','Possession d’une maison',censusYesNo],['owns_urban_land','Possession d’un terrain urbain',censusYesNo],['owns_farm_land','Possession d’une parcelle agricole',censusFarmLand],['farm_land_location','Localisation de la parcelle agricole'],['owns_farm','Possession d’une exploitation agricole',censusFarm],['farm_location','Localisation de l’exploitation agricole'],['owns_business','Possession d’une entreprise',censusYesNo],['property_documents','Documents justificatifs fonciers ou patrimoniaux disponibles (liste)','textarea']]],
+ ['Personne à contacter en cas d’urgence',[
+  ['emergency_name','Nom et prénoms'],['emergency_relation','Lien de parenté ou relation'],['emergency_phone','Numéro de téléphone','tel'],['emergency_residence','Lieu de résidence']]],
+ ['Besoins et attentes',[
+  ['needs_priorities','Besoins prioritaires (plusieurs choix possibles)','multi'],['needs','Autres préoccupations','textarea'],['suggestions','Suggestions pour le développement de la localité','textarea']]],
+ ['Identification du déclarant',[
+  ['declarant_type','Qualité de la personne remplissant la fiche',['Pour moi-même','Pour une personne que je représente légalement'],true],['declarant_name','Nom du représentant (si applicable)'],['declarant_phone','Téléphone du représentant','tel'],['observations','Informations complémentaires','textarea']]]
+];
+const censusFields=censusGroups.flatMap(g=>g[1]).filter(([, ,t])=>t!=='file');
+const censusLegacyName=['name','Nom et prénoms complets (ancien formulaire)'];
+const censusLegacyFields=[censusLegacyName,...censusLegacyGroups.flatMap(g=>g[1]).filter(([k])=>!censusFields.some(([v])=>v===k))];
+const censusReviewGroups=data=>{
+ const old=censusLegacyFields.filter(([k])=>data[k]);
+ return [...censusGroups.map(([title,fields])=>[title,fields.filter(([, ,t])=>t!=='file')]),...(old.length?[['Informations historiques (ancien formulaire)',old]]:[])];
+};
 const censusReviewFields=data=>censusReviewGroups(data).flatMap(g=>g[1]);
 const censusFullName=data=>data.surname&&data.given_names?[data.surname,data.given_names].join(' '):data.name||'';
 const censusStates=[['pending','À vérifier'],['approved','Validée'],['refused','Rejetée']];
 const censusRef=id=>'REC-'+id.slice(0,12).toUpperCase();
 const censusName=v=>normalizeFamilyHead(v);
 const censusJSON=v=>{try{return JSON.parse(v||'{}')}catch{return {}}};
-const censusReadValue=(f,k,t)=>t==='multi'?[...new Set(f.getAll(k).map(v=>String(v).trim()))].filter(Boolean).join('; '):pick(f,k,t==='textarea'?4000:250);
+const censusFileInputs=['portrait','identity_front','identity_back','birth_certificate','cmu_front','cmu_back','documents'];
+const censusFileField=(k,l)=>'<label>'+esc(l)+'<input type="file" name="'+k+'" accept="'+(k==='portrait'?'.jpg,.jpeg,.png,.webp':'.pdf,.docx,.jpg,.jpeg,.png,.webp')+'" data-census-file></label>';
+const censusCondition={cmu_number:['cmu','Oui'],cmu_front:['cmu','Oui'],cmu_back:['cmu','Oui'],farm_land_location:['owns_farm_land','!Aucune'],farm_location:['owns_farm','!Aucune'],declarant_name:['declarant_type','Pour une personne que je représente légalement'],declarant_phone:['declarant_type','Pour une personne que je représente légalement']};
+const censusIsActive=(k,get)=>{const c=censusCondition[k];if(!c)return true;const v=get(c[0]);return c[1][0]==='!'?!!v&&v!==c[1].slice(1):v===c[1]};
+const censusReadValue=(f,k,t)=>{
+ if(t==='multi')return [...new Set(f.getAll(k).map(v=>String(v).trim()))].filter(Boolean).join('; ');
+ if(t==='membership'&&f.has(k+'_membership')){const choice=pick(f,k+'_membership',60);return choice==='Oui'?pick(f,k+'_name',250):choice;}
+ if(t==='gps'&&(f.has('gps_lat')||f.has('gps_lon'))){const lat=pick(f,'gps_lat',40),lon=pick(f,'gps_lon',40);return lat||lon?lat+', '+lon:'';}
+ if(t==='relations'&&(f.has(k+'_name')||f.has(k+'_ref'))){
+  const names=f.getAll(k+'_name').map(x=>String(x).trim()),refs=f.getAll(k+'_ref').map(x=>String(x).trim());
+  return names.map((name,i)=>name||refs[i]?name+(refs[i]?' | '+refs[i]:''):'').filter(Boolean).join('\n');
+ }
+ return pick(f,k,t==='textarea'||t==='relations'?4000:250);
+};
+const censusRelationRow=(k,n='',r='')=>'<div class="census-relation-row" data-census-relation-row><label>Nom et prénoms<input name="'+k+'_name" value="'+esc(n)+'" maxlength="250"></label><label>Matricule (facultatif)<input name="'+k+'_ref" value="'+esc(r)+'" maxlength="40" placeholder="BK-M-000001"></label><button type="button" class="secondary" data-census-remove aria-label="Retirer cette personne">Retirer</button></div>';
 const censusInput=([k,l,t,required],values={})=>{
  const label=l+(required?' *':''),v=values[k]||'';
- if(Array.isArray(t))return '<label>'+esc(label)+'<select name="'+k+'" '+(required?'required':'')+'><option value="">Sélectionner</option>'+t.map(option=>'<option '+(option===v?'selected':'')+'>'+esc(option)+'</option>').join('')+'</select></label>';
- if(t==='multi')return '<fieldset class="census-options"><legend>'+esc(label)+'</legend><div class="census-option-grid">'+censusNeeds.map(option=>'<label><input type="checkbox" class="check" name="'+k+'" value="'+esc(option)+'" '+(v.split('; ').includes(option)?'checked':'')+'> '+esc(option)+'</label>').join('')+'</div></fieldset>';
- if(t==='number'||t==='year')return '<label>'+esc(label)+'<input type="number" min="'+(t==='year'?1900:0)+'" max="'+(t==='year'?new Date().getUTCFullYear():k==='estimated_age'?130:1000)+'" step="1" name="'+k+'" value="'+esc(v)+'" '+(k==='estimated_age'?'data-census-age':'')+'>'+(k==='estimated_age'?'<small data-census-age-label>Si la date de naissance est renseignée, l’âge est calculé automatiquement.</small>':'')+'</label>';
- if(t==='gps')return '<label>'+esc(label)+'<input name="'+k+'" type="text" value="'+esc(v)+'" placeholder="Ex. 7.7000, -5.2000"><small>À saisir uniquement si vous souhaitez communiquer cette information.</small></label>';
- return field(label,k,v,t||'text',!!required);
+ let content;
+ if(t==='file')content=censusFileField(k,l);
+ else if(Array.isArray(t))content='<label>'+esc(label)+'<select name="'+k+'" '+(required?'required':'')+'><option value="">Sélectionner</option>'+t.map(option=>'<option '+(option===v?'selected':'')+'>'+esc(option)+'</option>').join('')+'</select></label>';
+ else if(t==='membership'){
+  const choice=v?(censusYesNo.includes(v)?v:'Oui'):'',name=choice==='Oui'?v:'';
+  content='<div><label>'+esc(label)+'<select name="'+k+'_membership"><option value="">Sélectionner</option>'+censusYesNo.map(o=>'<option '+(o===choice?'selected':'')+'>'+esc(o)+'</option>').join('')+'</select></label><div class="census-conditional" data-census-condition="'+k+'_membership" data-census-value="Oui" '+(choice==='Oui'?'':'hidden')+'><label>Préciser le nom<input name="'+k+'_name" value="'+esc(name)+'" maxlength="250"></label></div></div>';
+ }
+ else if(t==='multi')content='<fieldset class="census-options"><legend>'+esc(label)+'</legend><div class="census-option-grid">'+censusNeeds.map(option=>'<label><input type="checkbox" class="check" name="'+k+'" value="'+esc(option)+'" '+(v.split('; ').includes(option)?'checked':'')+'> '+esc(option)+'</label>').join('')+'</div></fieldset>';
+ else if(t==='number'||t==='year')content='<label>'+esc(label)+'<input type="number" min="'+(t==='year'?1900:0)+'" max="'+(t==='year'?new Date().getUTCFullYear():1000)+'" step="1" name="'+k+'" value="'+esc(v)+'"></label>';
+ else if(t==='gps'){const [lat='',lon='']=v.split(',').map(x=>x.trim());content='<fieldset class="census-options"><legend>'+esc(label)+'</legend><div class="formgrid"><label>Latitude<input name="gps_lat" type="number" min="-90" max="90" step="any" value="'+esc(lat)+'" placeholder="7.7000"></label><label>Longitude<input name="gps_lon" type="number" min="-180" max="180" step="any" value="'+esc(lon)+'" placeholder="-5.2000"></label></div></fieldset>';}
+ else if(t==='relations'){const items=v?v.split(/\n|;/).map(x=>x.split('|').map(y=>y.trim())):[['','']];content='<fieldset class="census-options" data-census-relations="'+k+'"><legend>'+esc(label)+'</legend><div data-census-rows>'+items.map(([n,r])=>censusRelationRow(k,n,r)).join('')+'</div><template>'+censusRelationRow(k)+'</template><button type="button" class="secondary" data-census-add>+ Ajouter '+(k==='spouses'?'un conjoint':'un enfant')+'</button></fieldset>';}
+ else content=field(label,k,v,t||'text',!!required);
+ return censusCondition[k]?'<div class="census-conditional" data-census-condition="'+esc(censusCondition[k][0])+'" data-census-value="'+esc(censusCondition[k][1])+'" '+(censusIsActive(k,n=>values[n]||'')?'':'hidden')+'>'+content+'</div>':content;
 };
 // The public tracking number is the same 12-hex reference already issued in V1.3.8.
 const censusTrack=(token,tracking={})=>{
@@ -277,7 +333,8 @@ const censusTrack=(token,tracking={})=>{
  const result=error?'<div class="alert error census-track-result" role="alert">'+esc(error)+'</div>':row?'<div class="census-track-result census-status-'+state[0]+'" role="status"><span class="census-status-label">'+esc(state[1])+'</span><p>'+esc(state[2])+'</p>'+detail([['Numéro d’enregistrement',reference],['Date de dépôt',String(row.created||'').slice(0,10)],...(row.reviewed?[['Date de traitement',String(row.reviewed).slice(0,10)]]:[])])+'</div>':'';
  return '<section id="suivi" class="card census-track"><div class="census-track-head"><h2>Suivre mon recensement</h2><p>Vous avez déjà déposé un dossier ? Saisissez le numéro d’enregistrement qui vous a été remis.</p></div><form method="post" action="/recensement#suivi" class="census-track-form"><input type="hidden" name="census_csrf" value="'+esc(token)+'"><input type="hidden" name="census_action" value="track"><label for="census-reference">Numéro d’enregistrement<input id="census-reference" name="reference" type="text" maxlength="40" value="'+esc(reference)+'" placeholder="REC-XXXXXXXXXXXX" autocomplete="off" spellcheck="false" autocapitalize="characters" required></label><button type="submit">Vérifier l’état</button></form>'+result+'<p class="muted census-track-hint">Seul l’état du dossier est affiché. Conservez votre numéro et ne le communiquez pas inutilement.</p></section>';
 };
-const censusPublic=(token,values={},error='')=>publicHeader()+'<main class="public-content census-page"><div class="census-banner"><p class="eyebrow">Village de Bouakro · Commune de Diabo</p><h1>Recensement de la population</h1><p>Déclarez votre situation personnelle et familiale. Remplissez une fiche par personne. Le service est gratuit et ne nécessite pas de compte.</p></div>'+censusTrack(token)+'<div class="card census-form"><p class="muted">Les champs marqués * sont obligatoires. Laissez les informations inconnues ou facultatives vides. Les dossiers sont vérifiés par la chefferie avant intégration au registre.</p>'+(error?'<div class="alert error" role="alert">'+esc(error)+'<p>Les champs saisis sont conservés. Sélectionnez à nouveau les fichiers et confirmez la déclaration.</p></div>':'')+'<form method="post" action="/recensement" enctype="multipart/form-data"><input type="hidden" name="census_csrf" value="'+esc(token)+'">'+censusGroups.map(([title,fields],i)=>sectionForm(String(i+1).padStart(2,'0'),title,'','<div class="formgrid">'+fields.map(x=>censusInput(x,values)).join('')+'</div>')).join('')+sectionForm(String(censusGroups.length+1).padStart(2,'0'),'Photographie d’identité et pièces justificatives','Facultatif : PDF, DOCX, JPEG, PNG ou WebP. Maximum 10 fichiers et 10 Mo au total.','<label>Photographie d’identité (facultative)<input type="file" name="portrait" accept=".jpg,.jpeg,.png,.webp"></label><div class="record-upload"><label>Ajouter les pièces disponibles (état civil, diplôme, foncier, patrimoine…) <input type="file" name="documents" multiple accept=".pdf,.docx,.jpg,.jpeg,.png,.webp" data-record-files></label><p data-file-selection class="muted">Aucun fichier sélectionné.</p></div>')+'<div class="record-section"><h2>Déclaration et confidentialité</h2><p>Les données et pièces servent uniquement au recensement et à la gestion du registre familial. Elles ne sont pas publiées. Les questions de santé, de patrimoine, de fonctions religieuses et de localisation GPS sont facultatives. Vous pouvez les laisser sans réponse. Ne transmettez pas de documents de tiers sans autorisation. Pour toute rectification, contactez la chefferie.</p><label><input type="checkbox" class="check" name="consent" value="1" required> Je confirme l’exactitude des déclarations à ma connaissance et suis autorisé(e) à les transmettre.</label><button class="census-submit">Envoyer mon dossier de recensement</button></div></form></div></main>';
+const censusPublic=(token,values=censusDefaults,error='')=>publicHeader()+'<main class="public-content census-page"><div class="census-banner"><p class="eyebrow">Village de Bouakro · Commune de Diabo</p><h1>FICHE INDIVIDUELLE DE RECENSEMENT DE LA POPULATION</h1><p>Remplissez une fiche par personne. Le service est gratuit et ne nécessite pas de compte.</p></div>'+censusTrack(token)+'<div class="card census-form"><p class="muted">Les champs marqués * sont obligatoires. Les informations facultatives peuvent rester vides. Les valeurs préremplies sont modifiables.</p>'+(error?'<div class="alert error" role="alert">'+esc(error)+'<p>Les champs saisis sont conservés. Sélectionnez à nouveau les fichiers et confirmez la déclaration.</p></div>':'')+'<form method="post" action="/recensement" enctype="multipart/form-data"><input type="hidden" name="census_csrf" value="'+esc(token)+'"><input type="hidden" name="census_version" value="1311">'+censusGroups.map(([title,fields],i)=>sectionForm(String(i+1).padStart(2,'0'),title,'','<div class="formgrid">'+fields.map(x=>censusInput(x,values)).join('')+'</div>')).join('')+sectionForm('14','Photographie d’identité et pièces justificatives','La photo d’identité est à importer dans la rubrique 01. Vous pouvez ajouter des pièces complémentaires ci-dessous.','<div class="record-upload"><label>Documents d’état civil, diplômes, documents fonciers, patrimoniaux et autres justificatifs<input type="file" name="documents" multiple accept=".pdf,.docx,.jpg,.jpeg,.png,.webp" data-census-file></label><p data-census-file-status class="muted" aria-live="polite">Formats PDF, DOCX, JPEG, PNG et WebP · 10 fichiers maximum, 5 Mo par fichier, toutes rubriques confondues. Transmission facultative.</p></div>')+sectionForm('15','Déclaration et confidentialité','','<p>Les données personnelles et les documents fournis, les informations relatives à la santé, au patrimoine, à la religion et à la localisation GPS et les pièces justificatives recueillies servent exclusivement au recensement et à la gestion du registre familial. Elles ne sont pas destinées à être rendues publiques.</p><p>Pour toute demande de rectification des informations enregistrées, le déclarant est invité à contacter la chefferie.</p><h3>Déclaration sur l’honneur</h3><label><input type="checkbox" class="check" name="consent" value="1" required> Je confirme l’exactitude des informations déclarées, à ma connaissance, et certifie être autorisé(e) à les transmettre.</label><button class="census-submit">Envoyer mon dossier de recensement</button>')+'</form></div></main>';
+
 
 export default {async fetch(req,env){
  const u=new URL(req.url), path=u.pathname.replace(/\/$/,'')||'/', parts=path.split('/').filter(Boolean);
@@ -315,13 +372,14 @@ export default {async fetch(req,env){
   assert(req.headers.get('sec-fetch-site')!=='cross-site','Origine non autorisée',403);
   if(source&&source!=='null')assert(source===u.origin,'Origine non autorisée',403);
   else if(referer){let origin;try{origin=new URL(referer).origin}catch{}assert(origin===u.origin,'Origine non autorisée',403)}
-  const size=Number(req.headers.get('content-length')||0);assert(size<=12582912,'Fichier trop volumineux',413);
+  const limit=path==='/recensement'?52*1024*1024:12582912;const size=Number(req.headers.get('content-length')||0);assert(size<=limit,'Fichier trop volumineux',413);
   if(path==='/recensement'){
-   // Cap chunked submissions too, before the multipart parser allocates the body.
-   const reader=req.body?.getReader();assert(reader,'Formulaire manquant.');
-   const chunks=[];let total=0;
-   while(true){const part=await reader.read();if(part.done)break;total+=part.value.byteLength;if(total>12582912){await reader.cancel();throw new Err('Dossier trop volumineux.',413);}chunks.push(part.value);}
-   try{f=await new Response(new Blob(chunks),{headers:{'content-type':req.headers.get('content-type')||''}}).formData()}catch{throw new Err('Format de formulaire invalide.');}
+   // Bound streamed multipart bodies without retaining an additional array of chunks.
+   assert(req.body,'Formulaire manquant.');
+   let total=0,tooLarge=false;
+   const capped=req.body.pipeThrough(new TransformStream({transform(chunk,controller){total+=chunk.byteLength;if(total>limit){tooLarge=true;controller.error(new Error('Dossier trop volumineux'));}else controller.enqueue(chunk);}}));
+   try{f=await new Response(capped,{headers:{'content-type':req.headers.get('content-type')||''}}).formData()}catch{throw new Err(tooLarge?'Dossier trop volumineux.':'Format de formulaire invalide.',tooLarge?413:400);}
+
   }else f=await req.formData();
   if(path!=='/login'&&path!=='/recensement'){assert(s,'Connectez-vous',401);assert(equal(pick(f,'csrf'),s.csrf),'Session invalide',403)}
  }else assert(req.method==='GET','Méthode non autorisée',405);
@@ -356,17 +414,30 @@ export default {async fetch(req,env){
   assert(chk(f,'consent'),'Confirmez la déclaration et l’autorisation de transmission.');
   const data={};
   // Accept the old complete-name field for a form opened before this update.
-  const legacyName=pick(f,'name',250),legacy=legacyName&&!pick(f,'surname')&&!pick(f,'given_names');
+  const legacyName=pick(f,'name',250),legacy=pick(f,'census_version')!=='1311'&&legacyName&&!pick(f,'surname')&&!pick(f,'given_names');
   if(legacy)data.name=legacyName;
-  for(const [k,l,type,required] of censusFields){
-   const v=censusReadValue(f,k,type);
+  const modern=pick(f,'census_version')==='1311';
+  const intakeFields=modern?censusFields:[...censusFields,...censusLegacyFields.filter(([k])=>k!=='name')];
+  for(const [k,l,type,required] of intakeFields){
+   if(modern&&!censusIsActive(k,n=>pick(f,n)))continue;
+   const v=modern&&type==='relations'&&!f.has(k+'_name')&&!f.has(k+'_ref')?'':censusReadValue(f,k,type);
    assert(!required||v||(legacy&&['surname','given_names'].includes(k)),'Champ obligatoire : '+l);
-   if(v&&Array.isArray(type))assert(type.includes(v),'Valeur invalide : '+l);
+   if(v&&Array.isArray(type))assert(type.includes(v)||(!modern&&['owns_farm','owns_farm_land'].includes(k)&&censusYesNo.includes(v)),'Valeur invalide : '+l);
    if(v&&type==='date')assert(/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v,'Date invalide : '+l);
    if(v&&type==='number')assert(/^\d+$/.test(v)&&Number(v)<=(k==='estimated_age'?130:1000),'Nombre invalide : '+l);
    if(v&&type==='year')assert(/^\d{4}$/.test(v)&&Number(v)>=1900&&Number(v)<=new Date().getUTCFullYear(),'Année invalide : '+l);
    if(v&&type==='multi')assert(v.split('; ').every(x=>censusNeeds.includes(x)),'Besoins prioritaires invalides.');
    if(v&&type==='gps'){const m=v.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);assert(m&&Math.abs(Number(m[1]))<=90&&Math.abs(Number(m[2]))<=180,'Coordonnées GPS invalides : utilisez latitude, longitude.');}
+   if(type==='membership'&&modern){
+    const choice=pick(f,k+'_membership');assert(!choice||censusYesNo.includes(choice),'Réponse invalide : '+l);assert(choice!=='Oui'||v,'Précisez le nom : '+l);
+    if(!choice)continue;
+   }
+   if(type==='relations'&&modern){
+    const names=f.getAll(k+'_name'),refs=f.getAll(k+'_ref');
+    assert(names.length===refs.length&&names.length<=100,'Liste familiale invalide.');
+    for(let i=0;i<names.length;i++){const n=String(names[i]).trim(),r=String(refs[i]).trim();assert(!r||n,'Indiquez le nom associé au matricule.');assert(n.length<=250&&!/[|;\r\n]/.test(n),'Nom de proche invalide.');assert(!r||parseMatricule(r),'Matricule de proche invalide.');}
+    assert(v.length<=4000,'Liste de proches trop longue.');
+   }
    if(v)data[k]=v;
   }
   assert(censusFullName(data),'Renseignez le nom de famille et les prénoms.');
@@ -375,15 +446,25 @@ export default {async fetch(req,env){
   assert(!data.identity_issue||!data.identity_expiry||data.identity_issue<=data.identity_expiry,'La date d’expiration doit suivre la délivrance.');
 
   assert(data.declarant_type!=='Pour une personne que je représente légalement'||data.declarant_name,'Indiquez le nom du représentant.');
-  const portrait=f.getAll('portrait').filter(x=>typeof x!=='string'&&x.name);assert(portrait.length<=1,'Une seule photographie de portrait.');
-  const prepared=await prepareRecordFiles(f,['portrait','documents']);
-  if(portrait.length)assert(prepared[0].mime.startsWith('image/'),'Le portrait doit être une image.');
-  prepared.forEach((x,i)=>{x.kind=portrait.length&&i===0?'portrait':'document'});
-  if(prepared.length)assert(env.city_r2,'Stockage des documents indisponible.',503);
+  const uploads=[];
+  for(const slot of censusFileInputs){
+   const list=f.getAll(slot).filter(x=>typeof x!=='string'&&x.name);
+   assert(slot==='documents'||list.length<=1,'Un seul fichier par emplacement : '+(censusFileLabels[slot]||slot));
+   assert(!list.length||censusIsActive(slot,k=>data[k]||''),'Les pièces CMU sont réservées aux déclarations CMU « Oui ».');
+   for(const file of list){assert(file.size<=5*1024*1024,'Chaque fichier doit faire au maximum 5 Mo : '+file.name,413);uploads.push({slot,file});}
+  }
+  assert(uploads.length<=10,'Maximum 10 fichiers au total, toutes rubriques confondues.');
+  if(uploads.length)assert(env.city_r2,'Stockage des documents indisponible.',503);
   const staged=[];
   try{
-   for(const x of prepared){await env.city_r2.put(x.id,x.bytes,{httpMetadata:{contentType:x.mime}});staged.push(x);}
-   await db.batch([sql('INSERT INTO bk_census(id,name,head,data) VALUES(?,?,?,?)',cid,censusFullName(data),data.head,JSON.stringify(data)),...staged.map(x=>sql('INSERT INTO bk_census_files(id,census_id,filename,mime,bytes,kind) VALUES(?,?,?,?,?,?)',x.id,cid,x.name,x.mime,x.bytes.length,x.kind))]);
+   for(const {slot,file} of uploads){
+    const x=await prepareOneRecordFile(file);
+    if(slot==='portrait')assert(x.mime.startsWith('image/'),'Le portrait doit être une image.');
+    const name=slot==='documents'||slot==='portrait'?x.name:(censusFileLabels[slot]+' - '+x.name).slice(0,260);
+    await env.city_r2.put(x.id,x.bytes,{httpMetadata:{contentType:x.mime}});
+    staged.push({id:x.id,name,mime:x.mime,size:x.bytes.length,kind:slot==='portrait'?'portrait':'document'});
+   }
+   await db.batch([sql('INSERT INTO bk_census(id,name,head,data) VALUES(?,?,?,?)',cid,censusFullName(data),data.head,JSON.stringify(data)),...staged.map(x=>sql('INSERT INTO bk_census_files(id,census_id,filename,mime,bytes,kind) VALUES(?,?,?,?,?,?)',x.id,cid,x.name,x.mime,x.size,x.kind))]);
   }catch(e){for(const x of staged){try{if(!await one('SELECT id FROM bk_census_files WHERE id=?',x.id))await env.city_r2.delete(x.id)}catch{}}if(await one('SELECT id FROM bk_census WHERE id=?',cid))return success();throw e;}
   return success();
  }
@@ -486,7 +567,7 @@ export default {async fetch(req,env){
    const dossiers=allDossiers.filter(x=>x.family_id===familyId);
    const declarationsByMember=new Map();
    for(const r of allDossiers){const list=declarationsByMember.get(r.member_id)||[];list.push(...relationNames(approvedData(censusJSON(r.data),censusJSON(r.decisions))));declarationsByMember.set(r.member_id,list);}
-   const edges=await all("SELECT r.parent,r.child,r.kind,m.sex FROM bk_relations r JOIN bk_members m ON m.id=r.parent WHERE r.parent IN (SELECT id FROM bk_members WHERE family_id=?) OR r.child IN (SELECT id FROM bk_members WHERE family_id=?)",familyId,familyId);
+   const edges=await all("SELECT r.parent,r.child,r.kind,m.sex FROM bk_relations r JOIN bk_members m ON m.id=r.parent");
    const messages=[];
    for(const dossier of dossiers){
     if(onlyId&&dossier.id!==onlyId)continue;
@@ -527,6 +608,38 @@ export default {async fetch(req,env){
       }catch{msg='À vérifier : conflit ou cycle de filiation.';}
      }
      messages.push([dossier.id,name,kind==='parent'?'Parent':kind==='enfant'?'Enfant':'Conjoint(e)',msg]);
+    }
+   }
+   // A grandparent declaration must support the correct intermediate parent.
+   // Never attach a grandparent directly as the child's biological parent.
+   const grandKeys=[['paternal_grandfather','father','M','Grand-père paternel'],['paternal_grandmother','father','F','Grand-mère paternelle'],['maternal_grandfather','mother','M','Grand-père maternel'],['maternal_grandmother','mother','F','Grand-mère maternelle']];
+   for(const dossier of dossiers){
+    if(onlyId&&dossier.id!==onlyId)continue;
+    const source=members.find(m=>m.id===dossier.member_id);if(!source)continue;
+    const d=approvedData(censusJSON(dossier.data),censusJSON(dossier.decisions));
+    for(const [key,parentKey,sex,label] of grandKeys){
+     if(!d[key])continue;
+     let msg='À vérifier : parent intermédiaire non identifié ou non relié.';
+     const parents=allMembers.filter(m=>d[parentKey]&&censusName(m.name)===censusName(d[parentKey])&&edges.some(e=>e.kind==='parent'&&e.parent===m.id&&e.child===source.id));
+     if(parents.length===1){
+      const p=parents[0],matches=allMembers.filter(m=>m.family_id===p.family_id&&censusName(m.name)===censusName(d[key]));
+      msg='À vérifier : grand-parent absent ou homonyme dans la famille du parent.';
+      if(matches.length===1){
+       const g=matches[0],sx=sexIndex(g.sex),expected=sex==='M'?0:1;
+       const same=edges.some(e=>e.kind==='parent'&&e.parent===g.id&&e.child===p.id);
+       if(g.id===source.id||g.id===p.id)msg='À vérifier : lien incohérent.';
+       else if(sx!==2&&sx!==expected)msg='À vérifier : sexe incompatible.';
+       else if(g.birth&&p.birth&&g.birth>=p.birth)msg='À vérifier : dates de naissance incompatibles.';
+       else if(same)msg='Lien enregistré par le parent intermédiaire.';
+       else if(edges.some(e=>e.kind==='parent'&&e.child===p.id&&e.parent!==g.id&&sexIndex(e.sex)===expected))msg='À vérifier : un parent de ce type est déjà enregistré.';
+       else if(!apply)msg='Correspondance unique à rapprocher par le parent.';
+       else try{
+        await db.batch([sql('INSERT OR IGNORE INTO bk_relations(parent,child,kind) VALUES(?,?,?)',g.id,p.id,'parent'),sql('INSERT OR IGNORE INTO bk_relation_details(parent,child,kind,type,nature,notes) VALUES(?,?,?,?,?,?)',g.id,p.id,'parent','parent','biologique','Ascendance déclarée et validée au recensement')]);
+        edges.push({parent:g.id,child:p.id,kind:'parent',sex:g.sex});msg='Lien enregistré par le parent intermédiaire.';
+       }catch{msg='À vérifier : conflit ou cycle de filiation.';}
+      }
+     }
+     messages.push([dossier.id,d[key],label,msg]);
     }
    }
    return messages;
@@ -621,7 +734,7 @@ export default {async fetch(req,env){
   let body=head('Recensement · '+censusRef(id),btn(root,'Tous les dossiers')+print)+card('<h2>'+esc(censusFullName(data))+'</h2>'+detail([['Chef déclaré',data.head],['Statut',labelStatus(dossier.status)],['Déposé le',dossier.created],['Traité le',dossier.reviewed]])+(dossier.member_id?btn('/admin/population/'+dossier.member_id,'Fiche du membre')+btn('/admin/familles/'+dossier.family_id,'Famille rattachée'):''));
   if(pending){
    const autoMember=suggestedFamily&&data.birth?candidates.filter(m=>m.family_id===suggestedFamily.id&&m.birth===data.birth):[];
-   body+=card('<form method="post" action="'+pathD+'" class="census-review"><input type="hidden" name="csrf" value="'+esc(s.csrf)+'"><div class="actions census-review-tools"><button type="button" class="secondary" data-census-decision="approved">Tout valider</button><button type="button" class="secondary" data-census-decision="refused">Tout rejeter</button><button type="button" class="secondary" data-census-decision="pending">Tout remettre à vérifier</button></div>'+rows+attachments+'<section class="census-review-section"><h2>Rattachement familial proposé</h2><p>'+esc(suggestedFamily?'Correspondance détectée : '+suggestedFamily.name+' — '+suggestedFamily.head:suggested.length?'Plusieurs familles possibles : choisissez après vérification.':'Aucune famille correspondante : vous pouvez créer une nouvelle famille.')+'</p>'+select('Famille à rattacher','family_choice',[['','Choisir une famille'],...families.map(x=>[x.id,x.name+' — '+x.head]),['new','Créer une nouvelle famille']],suggestedFamily?.id||(!suggested.length?'new':''))+select('Fiche individuelle','member_choice',[['','Choisir après vérification'],...candidates.map(x=>[x.id,x.name+' · '+(x.birth||'Date inconnue')+' · '+x.family+' · '+ref(x.id)]),['new','Créer un nouveau membre']],autoMember.length===1?autoMember[0].id:candidates.length?'':'new')+'<p class="muted">Les liens déclarés et validés sont rapprochés sur les noms complets uniques. Entre familles, le matricule concordant ou une déclaration réciproque validée est exigé. Les homonymes et conflits restent à vérifier.</p>'+field('Note administrative / motif du rejet','note',dossier.note,'textarea')+'<div class="actions"><button name="action" value="save" class="secondary">Enregistrer les décisions</button><button name="action" value="approve" data-confirm="Intégrer définitivement les données approuvées au registre ?">Valider et intégrer</button><button name="action" value="refuse" class="danger" data-confirm="Rejeter définitivement tout ce dossier ?">Rejeter le dossier</button></div></section></form>');
+   body+=card('<form method="post" action="'+pathD+'" class="census-review"><input type="hidden" name="csrf" value="'+esc(s.csrf)+'"><div class="actions census-review-tools"><button type="button" class="secondary" data-census-decision="approved">Tout valider</button><button type="button" class="secondary" data-census-decision="refused">Tout rejeter</button><button type="button" class="secondary" data-census-decision="pending">Tout remettre à vérifier</button></div>'+rows+attachments+'<section class="census-review-section"><h2>Rattachement familial proposé</h2><p>'+esc(suggestedFamily?'Correspondance détectée : '+suggestedFamily.name+' — '+suggestedFamily.head:suggested.length?'Plusieurs familles possibles : choisissez après vérification.':'Aucune famille correspondante : vous pouvez créer une nouvelle famille.')+'</p>'+select('Famille à rattacher','family_choice',[['','Choisir une famille'],...families.map(x=>[x.id,x.name+' — '+x.head]),['new','Créer une nouvelle famille']],suggestedFamily?.id||(!suggested.length?'new':''))+select('Fiche individuelle','member_choice',[['','Choisir après vérification'],...candidates.map(x=>[x.id,x.name+' · '+(x.birth||'Date inconnue')+' · '+x.family+' · '+ref(x.id)]),['new','Créer un nouveau membre']],autoMember.length===1?autoMember[0].id:candidates.length?'':'new')+'<p class="muted">Les liens déclarés et validés sont rapprochés sur les noms complets uniques. Entre familles, le matricule concordant ou une déclaration réciproque validée est exigé. Les homonymes et conflits restent à vérifier. Les grands-parents sont rapprochés uniquement par le parent intermédiaire vérifié.</p>'+field('Note administrative / motif du rejet','note',dossier.note,'textarea')+'<div class="actions"><button name="action" value="save" class="secondary">Enregistrer les décisions</button><button name="action" value="approve" data-confirm="Intégrer définitivement les données approuvées au registre ?">Valider et intégrer</button><button name="action" value="refuse" class="danger" data-confirm="Rejeter définitivement tout ce dossier ?">Rejeter le dossier</button></div></section></form>');
   }else{
    body+=card(rows+attachments+detail([['Note administrative',dossier.note]]));
    if(dossier.status==='approved'){

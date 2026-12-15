@@ -356,3 +356,11 @@ body{min-width:0}
 .census-option-grid label{display:flex;gap:8px;align-items:center;min-width:0;font-weight:400}
 .census-option-grid input.check{flex:none;width:18px;height:18px;min-height:18px;margin:0}
 @media(max-width:620px){.census-option-grid{grid-template-columns:1fr}}
+
+/* V1.3.11 : saisie familiale dynamique et champs conditionnels */
+.census-form [hidden]{display:none!important}
+.census-conditional{min-width:0}.census-conditional label{height:auto}
+.census-relation-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.census-relation-row button{min-height:44px}.census-options [data-census-add]{margin-top:12px}
+.census-form .census-options{margin:0}.census-form .record-section h3{margin-top:18px}
+@media(max-width:620px){.census-relation-row{grid-template-columns:1fr;gap:8px}.census-relation-row button{justify-self:start}}

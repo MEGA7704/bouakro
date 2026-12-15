@@ -66,22 +66,26 @@ document.addEventListener('click',e=>{
  btn.closest('form')?.querySelectorAll('select[name^="decision_"]').forEach(s=>{s.value=btn.dataset.censusDecision});
 });
 
-// One source of age: the date of birth whenever supplied.
+// Dynamic public census controls; the server independently checks all conditions.
 for(const f of document.querySelectorAll('.census-form form')){
- const birth=f.querySelector('[name="birth"]'), estimate=f.querySelector('[data-census-age]'), label=f.querySelector('[data-census-age-label]');
- if(!birth||!estimate||!label)continue;
- const updateAge=()=>{
-  if(birth.value){
-   const b=new Date(birth.value+'T00:00:00Z'),now=new Date();
-   let years=now.getUTCFullYear()-b.getUTCFullYear();
-   if(now.toISOString().slice(5,10)<birth.value.slice(5,10))years--;
-   estimate.disabled=true;estimate.value=years>=0&&Number.isFinite(years)?String(years):'';
-   label.textContent='Âge calculé automatiquement à partir de la date de naissance.';
-  }else{
-   if(estimate.disabled)estimate.value='';
-   estimate.disabled=false;
-   label.textContent='Indiquez l’âge estimé si la date de naissance est inconnue.';
+ const conditional=()=>{
+  for(const box of f.querySelectorAll('[data-census-condition]')){
+   const actual=f.elements[box.dataset.censusCondition]?.value||'',expected=box.dataset.censusValue;
+   const show=expected.startsWith('!')?!!actual&&actual!==expected.slice(1):actual===expected;
+   box.hidden=!show;
+   for(const control of box.querySelectorAll('input,select,textarea')){control.disabled=!show;if(!show&&control.type==='file')control.value='';}
   }
  };
- birth.addEventListener('input',updateAge);updateAge();
+ const fileStatus=()=>{
+  const inputs=[...f.querySelectorAll('[data-census-file]')],files=inputs.filter(x=>!x.disabled).flatMap(x=>[...(x.files||[])]);
+  const status=f.querySelector('[data-census-file-status]'),tooMany=files.length>10;
+  for(const input of inputs){const oversize=[...(input.files||[])].some(x=>x.size>5*1024*1024);input.setCustomValidity(input.disabled?'':oversize?'Maximum 5 Mo par fichier.':tooMany&&input.files?.length?'Maximum 10 fichiers au total.':'');}
+  if(status)status.textContent=files.length+' / 10 fichiers sélectionnés · 5 Mo maximum par fichier.'+(tooMany?' Limite dépassée.':'');
+ };
+ f.addEventListener('change',()=>{conditional();fileStatus();});conditional();fileStatus();
+ f.addEventListener('click',e=>{
+  const add=e.target.closest('[data-census-add]'),remove=e.target.closest('[data-census-remove]');
+  if(add){const group=add.closest('[data-census-relations]'),rows=group.querySelector('[data-census-rows]');if(rows.children.length>=100)return;rows.append(group.querySelector('template').content.cloneNode(true));rows.lastElementChild.querySelector('input').focus();}
+  if(remove){const row=remove.closest('[data-census-relation-row]'),rows=row.parentElement;if(rows.children.length>1)row.remove();else row.querySelectorAll('input').forEach(x=>x.value='');}
+ });
 }
