@@ -516,3 +516,10 @@ body{min-width:0}
 @media(max-width:900px){.history-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.history-page{padding:16px 12px 32px}.history-hero{padding:24px 18px;margin-bottom:16px}.history-chapters{padding:18px 15px}.history-toc{padding:17px}.history-chapter h2{font-size:18px}.history-chapter h3{font-size:16px}.history-chapter p,.history-chapter li{font-size:15px;line-height:1.75;text-align:justify}.history-editor-identification,.history-editor-fields{padding:15px}.history-editor-section>summary{padding:12px}.history-editor-actions button{width:100%}}
 @media print{.history-hero{padding:0}.history-layout{display:block}.history-chapters{padding:0;box-shadow:none}.history-chapter{margin-bottom:24px}.history-chapter p{text-align:justify}}
+
+/* V1.3.15 — Sommaire reprenant les huit intitulés du document fourni. */
+.history-toc ul{list-style:none;padding:0;margin:0}
+.history-toc ul li{padding:6px 0}
+.history-toc ul a{font-weight:600;line-height:1.5}
+.history-chapter em{font-style:italic}
+.history-chapter li{white-space:normal}

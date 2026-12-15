@@ -452,11 +452,11 @@ test('Histoire de Diabo : document public intégral, navigation, publications ex
  const archived=db.prepare("INSERT INTO bk_records(module,title,description,public,archived) VALUES('histoire','HISTOIRE ARCHIVEE TEST','Ne doit pas être affiché',1,1)").run().lastInsertRowid;
  try{
   const r=await req('/histoire');assert.equal(r.status,200);const markup=await r.text();
-  assert.match(markup,/L’HISTOIRE DE DIABO/);assert.match(markup,/Des origines du peuple Gblo à la naissance de Diabo/);
-  for(const chapter of ['introduction',...Array.from({length:9},(_,i)=>'chapitre-'+(i+1)),'conclusion']){
+  assert.match(markup,/L’HISTOIRE DE DIABO/);assert.match(markup,/LA\s+LEGENDE\s+BAOULE/);
+  for(const chapter of Array.from({length:8},(_,i)=>'chapitre-'+(i+1))){
    assert.equal((markup.match(new RegExp('id="'+chapter+'"','g'))||[]).length,1);assert.match(markup,new RegExp('href="#'+chapter+'"'));
   }
-  assert.match(markup,/Limites historiques rapportées/);assert.match(markup,/Mian Akra/);assert.match(markup,/Kouakou Amani Denis/);assert.match(markup,/61-16 du 3 janvier 1961/);
+  assert.match(markup,/Mian Akra/);assert.match(markup,/KOUAKOU\s+AMANI\s+DENI/);assert.match(markup,/61-16 du 03 Janvier 1961/);assert.doesNotMatch(markup,/Des origines du peuple Gblo à la naissance de Diabo|&amp;#x20;|&amp;#xA0;/i);
   assert.match(markup,/Autres publications historiques/);assert.match(markup,/Une publication publique à conserver/);
   assert.doesNotMatch(markup,/HISTOIRE CONFIDENTIELLE TEST|HISTOIRE ARCHIVEE TEST/);
   const detail=await req('/histoire/'+existing);assert.equal(detail.status,200);const detailHTML=await detail.text();assert.match(detailHTML,/Publication historique existante/);assert.doesNotMatch(detailHTML,/id="history-title"/);
@@ -466,7 +466,7 @@ test('Histoire de Diabo : document public intégral, navigation, publications ex
 });
 
 test('Éditeur historique : accès administrateur, sauvegarde D1, rendu sûr et protection des modifications concurrentes',async()=>{
- const key='bk:public:history-article';
+ const key='bk:public:history-article:v1315';
  db.prepare('DELETE FROM bk_settings WHERE key=?').run(key);
  db.exec('DELETE FROM bk_rate');
  assert.equal((await req('/admin/histoire/article')).status,401);
@@ -474,16 +474,19 @@ test('Éditeur historique : accès administrateur, sauvegarde D1, rendu sûr et 
  const admin=ck(login);
  assert.match(await (await req('/admin/histoire',admin)).text(),/Modifier l’article/);
  const editor=await req('/admin/histoire/article',admin);assert.equal(editor.status,200);const markup=await editor.text();
- assert.match(markup,/Enregistrer et publier/);assert.equal((markup.match(/name="section_body_\d+"/g)||[]).length,11);
+ assert.match(markup,/Enregistrer et publier/);assert.equal((markup.match(/name="section_body_\d+"/g)||[]).length,8);
  const decode=s=>s.replace(/&(?:amp|lt|gt|quot|#39);/g,x=>({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&#39;':"'"}[x]));
  const input=name=>decode(markup.match(new RegExp('name="'+name+'"[^>]*value="([^"]*)"'))[1]);
  const body=i=>decode(markup.match(new RegExp('name="section_body_'+i+'"[^>]*>([\\s\\S]*?)</textarea>'))[1]);
  const fields={csrf:input('csrf'),revision:input('revision'),article_title:'Histoire de Diabo — édition de test',article_subtitle:input('article_subtitle')};
- for(let i=0;i<11;i++){fields['section_title_'+i]=input('section_title_'+i);fields['section_body_'+i]=body(i);}
- assert.match(body(0),/L’histoire de Diabo/);
- assert.match(body(4),/Limites historiques rapportées/);
+ for(let i=0;i<8;i++){fields['section_title_'+i]=input('section_title_'+i);fields['section_body_'+i]=body(i);}
+ const source=(await import('node:fs/promises')).readFile(new URL('../HISTOIRE-SOURCE.md',import.meta.url),'utf8');
+ const nonempty=txt=>txt.split(/\r?\n/).filter(line=>line.trim());
+ assert.deepEqual(nonempty(Array.from({length:8},(_,i)=>fields['section_title_'+i]+'\n'+fields['section_body_'+i]).join('\n')),nonempty(await source));
+ assert.match(body(0),/royaume Denkyira/);
+ assert.match(body(4),/Akrakro/);
  const initial=await (await req('/histoire')).text();assert.doesNotMatch(initial,/À propos de ce récit|vérification documentaire indépendante|history-notice/);
- fields.section_title_1='1. Chapitre modifié';
+ fields.section_title_1='Chapitre modifié';
  fields.section_body_0+='\n\n**Ajout de test**\n\n<script>alert(1)</script>\n\n### Sous-titre de test\n\n- Premier élément';
  try{
   assert.equal((await req('/admin/histoire/article','',fields)).status,401);
@@ -496,8 +499,8 @@ test('Éditeur historique : accès administrateur, sauvegarde D1, rendu sûr et 
   const publicPage=await (await req('/histoire')).text();
   assert.match(publicPage,/Histoire de Diabo — édition de test/);assert.match(publicPage,/<strong>Ajout de test<\/strong>/);assert.match(publicPage,/<h3>Sous-titre de test<\/h3>/);assert.match(publicPage,/<li>Premier élément<\/li>/);
   assert.match(publicPage,/&lt;script&gt;alert\(1\)&lt;\/script&gt;/);assert.doesNotMatch(publicPage,/<script>alert\(1\)/);
-  assert.match(publicPage,/href="#chapitre-1">Chapitre modifié/);
-  assert.match(publicPage,/Limites historiques rapportées/);
+  assert.match(publicPage,/href="#chapitre-2">Chapitre modifié/);
+  assert.match(publicPage,/61-16 du 03 Janvier 1961/);
   assert.match(await (await req('/admin/histoire/article?saved=1',admin)).text(),/L’article a été enregistré et publié/);
   assert.equal((await req('/admin/histoire/article',admin,fields)).status,409);
   const fresh=await (await req('/admin/histoire/article',admin)).text();
@@ -505,4 +508,17 @@ test('Éditeur historique : accès administrateur, sauvegarde D1, rendu sûr et 
   const updated=await req('/admin/histoire/article',admin,{...fields,revision,article_title:'Deuxième édition test'});assert.equal(updated.status,303);
   assert.match(await (await req('/histoire')).text(),/Deuxième édition test/);
  }finally{db.prepare('DELETE FROM bk_settings WHERE key=?').run(key);}
+});
+
+test('V1.3.15 : remplacement de l’ancien article D1 sans suppression de sa sauvegarde',async()=>{
+ const old='bk:public:history-article',current='bk:public:history-article:v1315';
+ db.prepare('DELETE FROM bk_settings WHERE key IN (?,?)').run(old,current);
+ const previous=JSON.stringify({title:'ANCIEN ARTICLE ENREGISTRÉ',subtitle:'Ancien document',sections:[]});
+ db.prepare('INSERT INTO bk_settings(key,value) VALUES(?,?)').run(old,previous);
+ try{
+  const page=await req('/histoire');assert.equal(page.status,200);const html=await page.text();
+  assert.match(html,/LA\s+LEGENDE\s+BAOULE/);assert.doesNotMatch(html,/ANCIEN ARTICLE ENREGISTRÉ/);
+  assert.equal(db.prepare('SELECT value FROM bk_settings WHERE key=?').get(old).value,previous);
+  assert.equal(db.prepare('SELECT value FROM bk_settings WHERE key=?').get(current),undefined);
+ }finally{db.prepare('DELETE FROM bk_settings WHERE key=?').run(old)}
 });

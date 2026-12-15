@@ -92,3 +92,8 @@ Six scénarios passent : nouvelle structure de fiche, biographies existantes, im
 - Tester la page de gestion, le chargement du texte préexistant, la modification, la publication puis une deuxième modification après l'enregistrement initial en D1.
 - Vérifier les refus sans session, avec CSRF incorrect, champ obligatoire vide et version périmée. Vérifier que le HTML saisi est échappé.
 - À vérifier visuellement après déploiement : présentation justifiée, sommaire, boutons de mise en forme et édition sur mobile.
+
+## V1.3.15 — Remplacement fidèle du texte
+- Comparaison de toutes les lignes non vides du document source et des titres/textes préchargés dans l'éditeur ; aucune reformulation ni omission.
+- Vérifier les huit ancres, les listes et le gras/italique, la persistance des modifications et l'absence des anciennes mentions.
+- Une édition précédemment enregistrée sous l'ancienne clé D1 est conservée mais ne masque pas le nouveau document.
