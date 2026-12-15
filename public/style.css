@@ -308,3 +308,11 @@ body{min-width:0}
 @media(max-width:600px){.family-form-grid{grid-template-columns:minmax(0,1fr);gap:14px}.family-sheet-banner{gap:15px}.family-sheet-mark{width:50px;height:50px;flex-basis:50px;font-size:25px}.family-sheet-counter{min-width:0;flex:1;align-items:center;flex-direction:row;gap:9px;padding:10px}.family-sheet-counter strong{font-size:23px}.family-sheet-counter span{margin:0}.family-editor textarea{min-height:160px}.family-form-footer .actions{width:100%;margin:0}.family-form-footer .actions>*{flex:1}.family-members-head .actions{width:100%}.family-members-head .actions>*{flex:1}.family-members table{min-width:480px}}
 @media print{.family-sheet-banner{color:var(--ink);background:white;border:1px solid var(--line);padding:16px;break-inside:avoid}.family-sheet-banner h2,.family-sheet-banner .eyebrow,.family-sheet-identity p:last-child,.family-sheet-counter strong,.family-sheet-counter span{color:var(--ink)}.family-editor{display:none!important}.family-print-summary{display:block;margin:18px 0}.family-print-summary h2{font-size:19px}.family-print-summary dl{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:20px}.family-print-summary p{line-height:1.7;text-align:justify}.family-members{padding:0;break-inside:auto}.family-members tr{break-inside:avoid}.family-members table{min-width:0}.family-members-head{break-after:avoid}}
 @media print{.family-sheet.is-new .family-editor{display:block!important;border:1px solid var(--line);box-shadow:none;break-inside:auto}.family-sheet.is-new .record-section{break-inside:avoid}.family-sheet.is-new .family-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.family-sheet.is-new .family-field-help{display:none}}
+
+/* V1.3.6 — Connexion Population */
+.member-login-hint{font-size:12px;line-height:1.6;color:var(--muted);margin:8px 0 16px}
+.login-error{font-size:13px;line-height:1.6;padding:13px 15px;margin:0 0 17px}
+.login-error p{margin:4px 0 0}
+.credentials{border:1px solid var(--line);border-radius:12px;background:#f8faf7;padding:20px;margin:16px 0}
+.credentials h2{letter-spacing:2px;color:var(--green);font-variant-numeric:tabular-nums;margin:4px 0 0}
+.credentials>p{margin:12px 0 0}

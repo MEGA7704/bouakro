@@ -44,3 +44,8 @@ Six scénarios passent : nouvelle structure de fiche, biographies existantes, im
 ## V1.3.5 — Fiche famille professionnelle
 - Vérifier la création d'une famille puis sa modification, le retour approprié, le compteur et l'accès aux membres, l'impression de l'histoire intégrale et le rejet d'une famille inexistante.
 - Vérifier le formulaire sur écran étroit et large.
+
+## V1.3.6 — Connexion Population
+- Saisie avec espaces, tirets, accents et apostrophes typographiques ; code court et ancien code hexadécimal ; persistance du HMAC existant.
+- Refus du mauvais chef, d'un matricule public, d'un code erroné et d'une famille archivée.
+- Limitation des tentatives commune aux variantes normalisées du chef, contrôle des accès et de l'abonnement inchangés ; aide à la connexion sans divulguer les identifiants ni leur empreinte.

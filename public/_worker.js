@@ -121,6 +121,14 @@ async function adminSessionPrefix(env){
  return 'admin.'+await hmac(JSON.stringify([norm(env.ADMIN_EMAIL),env.ADMIN_PASSWORD,env.ADMIN_TOTP_SECRET||'']),env.CODE_PEPPER)+'.';
 }
 const norm=v=>String(v||'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').trim().replace(/\s+/g,' ').toLowerCase();
+// Normalize presentation only. Both the confidential code and the registered
+// family head remain mandatory; the stored HMAC is unchanged.
+const normalizeFamilyHead=v=>norm(v).replace(/[’‘ʼ＇`]/g,"'").replace(/[‐‑‒–—−]/g,'-').replace(/ *(['-]) */g,'$1');
+function normalizeMemberCode(v){
+ const code=String(v||'').normalize('NFKC').toLowerCase().replace(/[\s\u200b\ufeff‐‑‒–—−-]/gu,'');
+ return /^(?:[a-f0-9]{32}|[0-9]{3}bk[0-9]{4})$/.test(code)?code:null;
+}
+
 function equal(a,b){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0}
 const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store, private','x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'same-origin','content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'","permissions-policy":"camera=(), microphone=(), geolocation=()"};
 const html=(body,status=200,extra={})=>new Response(body,{status,headers:{...headers,...extra}});
@@ -141,6 +149,7 @@ const search=q=>'<form class="search" method="get"><input name="q" placeholder="
 const pick=(f,k,max=5000)=>String(f.get(k)||'').trim().slice(0,max);
 const chk=(f,k)=>f.get(k)==='1'?1:0;
 const num=(f,k)=>{const n=Number(f.get(k)||0);if(!Number.isSafeInteger(n)||n<0||n>1000000000)throw new Err('Montant invalide',400);return n};
+const credentialCard=(code,m,back)=>card('<div class="alert">Remettez ces identifiants uniquement au membre. Le code confidentiel ne sera plus affiché après avoir quitté cette page.</div><div class="credentials"><h3>Identifiants de connexion Population</h3>'+detail([['Membre',m.name],['Famille',m.family],['Nom du chef à saisir',m.head],['Matricule (référence uniquement)',ref(m.id)]])+'<p class="muted">Code confidentiel à saisir</p><h2>'+esc(code)+'</h2></div>'+btn(back,'Ouvrir la fiche du membre'));
 const checked=(label,name,value)=>'<label><input type="checkbox" class="check" name="'+name+'" value="1" '+(value?'checked':'')+'> '+esc(label)+'</label>';
 const recordFileTypes={
  pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',
@@ -189,14 +198,15 @@ function shell(s,title,body,path){
  return page(title,'<div class="shell"><aside>'+brand+menu+'</aside><div><header class="top"><button class="menu-toggle secondary" data-menu aria-label="Afficher ou masquer le menu" aria-expanded="true">☰</button>'+brand+'<div class="actions"><span class="muted">'+(admin?'Super Administrateur':esc(s.name))+'</span>'+form(s,'/logout','','Déconnexion')+'</div></header><main class="main">'+body+'</main><footer class="foot">BOUAKRO DIGITAL · Commune de Diabo · Espace '+(admin?'administratif':'privé')+'</footer></div></div>'+(!admin?'<div class="watermark" aria-hidden="true">'+esc(ref(s.member_id)+' • '+new Date().toISOString().slice(0,16))+'</div>':''),admin?'admin':'population');
 }
 function publicHeader(){return '<header class="public-head"><a href="/" class="public-brand">'+brand+'</a><nav aria-label="Navigation publique">'+link('/histoire','Histoire')+link('/evenements','Événements')+link('/projets','Développement')+link('/courriers','Communiqués')+link('/','Connexion','nav-login')+'</nav></header>'}
-function landing(admin,loginCsrf,description,mfaEnabled){
+function landing(admin,loginCsrf,description,mfaEnabled,feedback=''){
  const links=[['01','/histoire','Histoire & traditions','Préserver la mémoire et le patrimoine de Bouakro.'],['02','/evenements','Vie du village','Retrouver les cérémonies et événements publics.'],['03','/projets','Développement','Découvrir les projets et initiatives communautaires.'],['04','/courriers','Communiqués','Consulter les informations publiées par la chefferie.']];
  return publicHeader()+
  '<main class="home-page"><div class="welcome-band"><span><i class="flag" aria-hidden="true"></i> RÉPUBLIQUE DE CÔTE D’IVOIRE</span><span>Commune de Diabo · Village de Bouakro</span></div>'+
  '<div class="landing"><section class="hero" aria-labelledby="welcome-title"><div class="hero-content"><p class="eyebrow">PORTAIL INSTITUTIONNEL DU VILLAGE</p><span class="hero-rule"></span><h1 id="welcome-title">Bienvenue à <strong>Bouakro.</strong></h1><p class="hero-tagline">Notre village, notre histoire, notre avenir.</p><p class="hero-description">'+esc(description)+'</p><div class="actions">'+link('/histoire','Découvrir notre village →','btn hero-primary')+link('/projets','Nos projets','btn hero-secondary')+'</div><div class="hero-values"><span>UNITÉ</span><span>TRANSMISSION</span><span>DÉVELOPPEMENT</span></div></div>'+
  '<figure class="chief-portrait"><div class="chief-image"><img src="/chef-bouakro.jpg" alt="Portrait du chef du village de Bouakro" width="626" height="748"></div><figcaption><span class="chief-role">CHEFFERIE TRADITIONNELLE</span><strong>KOUAKOU AMANI DENIS</strong><span>Chef du village de Bouakro</span></figcaption></figure></section>'+
  '<section class="login" aria-labelledby="login-title"><div class="login-emblem" aria-hidden="true">B</div><p class="eyebrow">PORTAIL PRIVÉ & SÉCURISÉ</p><h2 id="login-title">Accédez à votre espace</h2><p class="muted">Connectez-vous pour consulter vos informations et les services du village.</p><div class="tabs">'+link('/','Population',admin?'':'active')+link('/?connexion=admin','Super Administrateur',admin?'active':'')+'</div>'+
- '<form method="post" action="/login"><input type="hidden" name="login_csrf" value="'+esc(loginCsrf)+'"><input type="hidden" name="mode" value="'+(admin?'admin':'population')+'">'+(admin?'<label for="admin-email">Adresse électronique<input id="admin-email" name="email" type="email" autocomplete="username" required></label><div class="password-field"><label for="admin-password">Mot de passe</label><div class="password-wrap"><input id="admin-password" name="password" type="password" autocomplete="current-password" required><button type="button" class="password-toggle" data-password-toggle="admin-password" aria-pressed="false">Afficher</button></div></div>'+(mfaEnabled?'<label for="admin-otp">Code de double authentification<input id="admin-otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="6 chiffres"></label><p class="mfa-note">Saisissez le code temporaire de votre application d’authentification.</p>':'')+'<div class="login-options"><label class="remember"><input type="checkbox" class="check" name="remember" value="1"> Se souvenir de moi</label>'+link('/recuperation-admin','Mot de passe oublié ?')+'</div>':'<label for="family-head">Nom et prénoms du chef de famille<input id="family-head" name="head" type="text" autocomplete="username" required></label><label for="member-code">Code d’identification unique et confidentiel du membre<input id="member-code" name="code" type="password" autocomplete="current-password" placeholder="Ex. 458BK2600" autocapitalize="characters" spellcheck="false" required></label>')+'<button class="login-submit">'+(admin?'Se connecter':'Accéder à mon espace')+' <span aria-hidden="true">→</span></button></form><div class="login-help">'+(admin?'<strong>Connexion réservée à la gestion administrative.</strong>':'<p>'+link('/recuperation-code','Code d’identification oublié ?','recovery-link')+'</p><p>Seuls les membres enregistrés par la chefferie peuvent accéder à leur espace.</p>')+'</div><div class="login-secure"><span aria-hidden="true">✓</span> Vos informations personnelles sont protégées.</div></section></div>'+
+ (feedback?'<div class="alert error login-error" role="alert"><strong>'+esc(feedback)+'</strong><p>Vérifiez le nom complet du chef de famille et votre code confidentiel. Le matricule BK-M-… ne remplace pas ce code.</p></div>':'')+
+ '<form method="post" action="/login"><input type="hidden" name="login_csrf" value="'+esc(loginCsrf)+'"><input type="hidden" name="mode" value="'+(admin?'admin':'population')+'">'+(admin?'<label for="admin-email">Adresse électronique<input id="admin-email" name="email" type="email" autocomplete="username" required></label><div class="password-field"><label for="admin-password">Mot de passe</label><div class="password-wrap"><input id="admin-password" name="password" type="password" autocomplete="current-password" required><button type="button" class="password-toggle" data-password-toggle="admin-password" aria-pressed="false">Afficher</button></div></div>'+(mfaEnabled?'<label for="admin-otp">Code de double authentification<input id="admin-otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="6 chiffres"></label><p class="mfa-note">Saisissez le code temporaire de votre application d’authentification.</p>':'')+'<div class="login-options"><label class="remember"><input type="checkbox" class="check" name="remember" value="1"> Se souvenir de moi</label>'+link('/recuperation-admin','Mot de passe oublié ?')+'</div>':'<label for="family-head">Nom et prénoms du chef de famille<input id="family-head" name="head" type="text" autocomplete="username" placeholder="Nom complet du chef de votre famille" required></label><div class="password-field"><label for="member-code">Code d’identification unique et confidentiel du membre</label><div class="password-wrap"><input id="member-code" name="code" type="password" autocomplete="current-password" placeholder="Ex. 458BK2600" autocapitalize="characters" spellcheck="false" required><button type="button" class="password-toggle" data-password-toggle="member-code" aria-pressed="false">Afficher</button></div></div><p class="member-login-hint">Utilisez le code remis par l’administrateur, et non votre matricule public. Le nom attendu est celui du chef enregistré dans votre propre famille.</p>')+'<button class="login-submit">'+(admin?'Se connecter':'Accéder à mon espace')+' <span aria-hidden="true">→</span></button></form><div class="login-help">'+(admin?'<strong>Connexion réservée à la gestion administrative.</strong>':'<p>'+link('/recuperation-code','Code d’identification oublié ?','recovery-link')+'</p><p>Seuls les membres enregistrés par la chefferie peuvent accéder à leur espace.</p>')+'</div><div class="login-secure"><span aria-hidden="true">✓</span> Vos informations personnelles sont protégées.</div></section></div>'+
  '<section class="home-services"><div class="section-heading"><div><p class="eyebrow">DÉCOUVREZ BOUAKRO</p><h2>Un village, des services, un avenir commun.</h2></div><p>Les rubriques publiques du village, accessibles à tous.</p></div><div class="services-grid">'+links.map(([n,url,label,desc])=>'<a class="service-card" href="'+url+'"><span class="service-number">'+n+'</span><h3>'+label+'</h3><p>'+desc+'</p><span class="service-link">Consulter →</span></a>').join('')+'</div></section>'+
  '<section class="chief-section"><img src="/chef-tenue-traditionnelle.jpg" alt="Le chef du village en tenue traditionnelle" width="570" height="867" loading="lazy"><div><p class="eyebrow">PATRIMOINE & IDENTITÉ</p><h2>La chefferie au service de la communauté.</h2><p>BOUAKRO DIGITAL est un espace de conservation de la mémoire familiale et villageoise, de transmission de notre patrimoine et de suivi des initiatives collectives.</p>'+link('/courriers','Consulter les communiqués de la chefferie →','btn secondary')+'</div></section></main>'+
  '<footer class="home-footer"><div>'+brand+'<p>Portail du village de Bouakro · Commune de Diabo, Côte d’Ivoire</p></div><div>'+link('/histoire','Histoire')+link('/projets','Projets')+link('/','Mon espace')+'<small>© BOUAKRO DIGITAL</small></div></footer>';
@@ -225,7 +235,7 @@ export default {async fetch(req,env){
   throw new Err('Impossible de générer un code unique. Réessayez.',503);
  };
  const audit=(s,action,d)=>run('INSERT INTO bk_audit(actor,action,detail) VALUES(?,?,?)',s.role==='admin'?'admin':ref(s.member_id),action,String(d));
- let s=null;
+ let s=null,populationLoginToken=null;
  try{
  assert(db,'D1 non configurée. Appliquez le schéma SQL.',503);
  const token=req.headers.get('cookie')?.match(/(?:^|;\s*)bk_session=([a-f0-9]{48})(?:;|$)/)?.[1];
@@ -264,15 +274,16 @@ export default {async fetch(req,env){
    }
    role='admin';
   }else{
-   const code=pick(f,'code').toLowerCase(),familyHead=norm(pick(f,'head'));
-   assert(familyHead&&/^(?:[a-f0-9]{32}|[0-9]{3}bk[0-9]{4})$/.test(code),'Identifiants incorrects',401);
+   populationLoginToken=loginCookie;
+   const code=normalizeMemberCode(pick(f,'code',256)),familyHead=normalizeFamilyHead(pick(f,'head'));
+   assert(familyHead&&code,'Identifiants incorrects',401);
    // Aggregate limit by normalized family head, even across distinct IPs.
    const familyKey='login:family:'+await hmac(familyHead,env.CODE_PEPPER);
    await run('INSERT INTO bk_rate VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN window=excluded.window THEN attempts+1 ELSE 1 END,window=excluded.window',familyKey,t);
    const familyRate=await one('SELECT attempts FROM bk_rate WHERE key=?',familyKey);
    assert(familyRate.attempts<=50,'Trop de tentatives. Réessayez dans 15 minutes.',429);
    const m=await one('SELECT m.id,f.head FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.code_hash=? AND m.archived=0 AND f.archived=0',await hmac(code,env.CODE_PEPPER));
-   assert(m&&norm(m.head)===familyHead,'Identifiants incorrects',401);mid=m.id;
+   assert(m&&normalizeFamilyHead(m.head)===familyHead,'Identifiants incorrects',401);mid=m.id;
   }
   const remember=role==='admin'&&chk(f,'remember')===1,ttl=remember?7*86400:8*3600;
   const csrfToken=role==='admin'?(await adminSessionPrefix(env))+random():random();
@@ -302,7 +313,7 @@ export default {async fetch(req,env){
  assert(s,'Connectez-vous pour accéder à cet espace.',401);
  const admin=s.role==='admin', base='/'+s.role, mod=parts[1], id=parts[2], sub=parts[3], q=(u.searchParams.get('q')||'').slice(0,150);
  const render=(title,body)=>html(shell(s,title,body,path));
- const getMember=async i=>{const m=await one('SELECT m.*,f.name family,f.head FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.id=? AND m.archived=0',i);assert(m,'Membre introuvable',404);return m};
+ const getMember=async i=>{const m=await one('SELECT m.*,f.name family,f.head,f.archived family_archived FROM bk_members m JOIN bk_families f ON f.id=m.family_id WHERE m.id=? AND m.archived=0',i);assert(m,'Membre introuvable',404);return m};
  const relationTypes=async()=>{
   const custom=await all('SELECT * FROM bk_relation_types ORDER BY label');
   return [...baseTypes,...custom.flatMap(r=>[{code:r.code,category:'Autre',labels:[r.label,r.label,r.label],inverse:r.code+'_inverse'},{code:r.code+'_inverse',category:'Autre',labels:[r.inverse_label,r.inverse_label,r.inverse_label],inverse:r.code}])];
@@ -570,7 +581,8 @@ export default {async fetch(req,env){
     if(id==='nouveau'){
      const {code,result:r}=await issueMemberCode(hash=>run('INSERT INTO bk_members('+cols.join(',')+',code_hash) VALUES('+cols.concat('code_hash').map(()=>'?').join(',')+')',...vals,hash));
      await audit(s,'Création membre',r.meta.last_row_id);
-     return render('Code confidentiel',head('Membre créé')+card('<div class="alert">Remettez ce code uniquement au membre. Il ne sera plus affiché.</div><h2>'+esc(code)+'</h2>'+btn(base+'/population/'+r.meta.last_row_id,'Ouvrir la fiche')));
+     const family=families.find(x=>String(x.id)===pick(f,'family_id'));
+     return render('Code confidentiel',head('Membre créé')+credentialCard(code,{id:r.meta.last_row_id,name:pick(f,'name'),family:family.name,head:family.head},base+'/population/'+r.meta.last_row_id));
     }
     await run('UPDATE bk_members SET '+cols.map(k=>k+'=?').join(',')+' WHERE id=?',...vals,id);if(Number(f.get('family_id'))!==m.family_id){await run('UPDATE bk_member_details SET branch_id=NULL WHERE member_id=?',id);await run('DELETE FROM bk_family_access WHERE member_id=?',id)}await audit(s,'Modification membre',id);return go(base+'/population/'+id);
    }
@@ -591,7 +603,7 @@ export default {async fetch(req,env){
    assert(admin,'Lecture seule',403);
    if(sub==='code'){
     const {code}=await issueMemberCode(hash=>db.batch([sql('UPDATE bk_members SET code_hash=? WHERE id=?',hash,id),sql('DELETE FROM bk_sessions WHERE member_id=?',id)]));
-    await audit(s,'Renouvellement code',id);return render('Code confidentiel',head('Nouveau code')+card('<h2>'+esc(code)+'</h2><p>À remettre au membre uniquement.</p>'+btn(memberPath,'Retour')));
+    await audit(s,'Renouvellement code',id);return render('Code confidentiel',head('Nouveau code')+credentialCard(code,m,memberPath));
    }
    if(sub==='relation'){
     const other=Number(f.get('other')),kind=pick(f,'kind',100);assert(Number.isSafeInteger(other)&&other>0&&other!==m.id,'Relation invalide');
@@ -701,7 +713,7 @@ export default {async fetch(req,env){
    (admin&&u.searchParams.get('media')==='ok'?'<div class="record-success">Les fichiers ont été enregistrés dans la fiche.</div>':'')+
    '<div class="member-media-group"><h3>Photographies <span class="tag">'+photos.length+'</span></h3>'+photosGrid(photos,admin)+'</div>'+
    (admin?'<div class="member-media-group"><h3>Documents et pièces justificatives <span class="tag">'+documents.length+'</span></h3>'+recordFiles(documents,'Aucun document enregistré sur cette fiche.')+'</div>':'')+importForm);
-  if(admin)body+=memberSection('compte','Administration du compte','Gestion de l’accès et de l’archivage du membre.','<div class="member-account-grid"><div><h3>Abonnement</h3><p>'+esc(m.expiry||'Non souscrit')+'</p></div><div><h3>Code de connexion</h3><p class="muted">Remplacer le code confidentiel du membre.</p>'+form(s,memberPath+'/code','','Générer un nouveau code')+'</div><div><h3>Archivage</h3><p class="muted">Conserver la fiche hors du registre actif.</p>'+form(s,memberPath+'/archive','','Archiver le membre','data-confirm="Archiver ce membre ?" class="member-archive-form"')+'</div></div>');
+  if(admin)body+=memberSection('compte','Administration du compte','Gestion de l’accès et de l’archivage du membre.','<div class="member-account-grid"><div><h3>Abonnement</h3><p>'+esc(m.expiry||'Non souscrit')+'</p></div><div><h3>Code de connexion</h3>'+detail([['Chef de famille à saisir',m.head],['Matricule (référence)',ref(m.id)],['Code confidentiel',m.code_hash?'Enregistré — non consultable':'Non attribué'],['Famille',m.family_archived?'Archivée — connexion refusée':'Active']])+'<p class="muted">Si le code est perdu ou invalide, générez-en un nouveau après vérification de l’identité du membre.</p>'+form(s,memberPath+'/code','','Générer un nouveau code','data-confirm="Le code précédent et les sessions du membre seront révoqués. Continuer ?"')+'</div><div><h3>Archivage</h3><p class="muted">Conserver la fiche hors du registre actif.</p>'+form(s,memberPath+'/archive','','Archiver le membre','data-confirm="Archiver ce membre ?" class="member-archive-form"')+'</div></div>');
   body+='</div>';
   return render(m.name,body);
  }
@@ -828,6 +840,11 @@ export default {async fetch(req,env){
  }catch(e){
   const msg=e instanceof Err?e.message: /UNIQUE constraint/i.test(e.message)?'Enregistrement déjà existant.':/Cycle de filiation/.test(e.message)?'Cette relation créerait un cycle généalogique.':/no such table/i.test(e.message)?'Base D1 non initialisée : appliquez schema.sql.':'Une erreur est survenue. Vérifiez la configuration ou contactez l’administrateur.';
   if(!(e instanceof Err))console.error(e.message);
+  if(populationLoginToken&&e instanceof Err&&e.status===401&&msg==='Identifiants incorrects'){
+   let description='BOUAKRO, une communauté unie autour de sa mémoire, de ses traditions et de son développement.';
+   try{description=await env.city_kv?.get('bk:public:description')||description}catch{}
+   return html(page('Connexion Population',landing(false,populationLoginToken,description,false,msg),'home'),401);
+  }
   const content=head('Attention')+'<div class="alert error">'+esc(msg)+'</div>'+btn(s?'/'+s.role+'/dashboard':'/','Retour');
   return html(s?shell(s,'Attention',content,path):page('Attention',publicHeader()+'<main class="public-content">'+content+'</main>'),e.status||500);
  }

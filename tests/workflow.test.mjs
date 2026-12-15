@@ -353,3 +353,52 @@ test('Fiche famille professionnelle : création, modification, impression et mem
  assert.equal((await req('/admin/familles/999999/modifier',admin,{csrf:token,name:'Inconnue',head:'Inconnu'})).status,404);
  assert.equal((await req('/admin/familles/'+id+'/modifier',admin,{csrf:token,name:'',head:'Chef'})).status,400);
 });
+
+test('Connexion Population : tolérance de saisie, aide, secret inchangé et contrôle des accès',async()=>{
+ db.prepare('DELETE FROM bk_rate').run();
+ const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
+ const a=await csrf('/admin/dashboard',admin);
+ const famId=Number(db.prepare("INSERT INTO bk_families(name,head) VALUES(?,?)").run('Famille Connexion',"N’Guessan Kouamé-Jean").lastInsertRowid);
+ const create=await req('/admin/population/nouveau',admin,{csrf:a,name:'Membre Connexion',family_id:String(famId),consent:'1',status:'Vivant'});
+ assert.equal(create.status,200);
+ const creation=await create.text(),code=creation.match(/<h2>([0-9]{3}BK[0-9]{4})<\/h2>/)[1];
+ assert.match(creation,/Nom du chef à saisir/);
+ assert.ok(creation.includes('N’Guessan Kouamé-Jean'));
+ const member=db.prepare("SELECT id,code_hash FROM bk_members WHERE family_id=?").get(famId);
+ const login=(head,code)=>req('/login','',{mode:'population',head,code});
+ const format=code.slice(0,3)+' - bk - '+code.slice(5);
+ let response=await login("  N'GUESSAN  KOUAME – JEAN  ",format);
+ assert.equal(response.status,303);
+ const pop=ck(response);
+ assert.equal((await req('/population/dashboard',pop)).status,200);
+ // A valid login does not remove subscription requirements or membership restrictions.
+ assert.equal((await req('/population/membres/'+member.id,pop)).status,403);
+ assert.equal((await req('/admin/population/'+member.id,pop)).status,403);
+ assert.equal((await login('Un autre chef',code)).status,401);
+ response=await login("N’Guessan Kouamé-Jean",'BK-M-000001');
+ assert.equal(response.status,401);
+ const failure=await response.text();
+ assert.match(failure,/Identifiants incorrects/);
+ assert.match(failure,/data-password-toggle="member-code"/);
+ assert.match(failure,/matricule BK-M/);
+ assert.doesNotMatch(failure,/BK-M-000001/);
+ assert.doesNotMatch(failure,new RegExp(member.code_hash));
+ assert.equal((await login("N’Guessan Kouamé-Jean",code.slice(0,-1)+'x')).status,401);
+ // All equivalent variants of the family head share the same rate limit.
+ const {createHmac}=await import('node:crypto');
+ const key='login:family:'+createHmac('sha256',env.CODE_PEPPER).update("n'guessan kouame-jean").digest('hex');
+ assert.ok(db.prepare('SELECT attempts FROM bk_rate WHERE key=?').get(key).attempts>=1);
+ db.prepare('INSERT OR REPLACE INTO bk_rate VALUES(?,?,?)').run(key,Math.floor(Date.now()/900000),50);
+ assert.equal((await login("N’Guessan Kouamé – Jean",code)).status,429);
+ db.prepare('DELETE FROM bk_rate').run();
+ // Family archive remains a hard stop.
+ db.prepare('UPDATE bk_families SET archived=1 WHERE id=?').run(famId);
+ assert.equal((await login("N’Guessan Kouamé-Jean",code)).status,401);
+ db.prepare('UPDATE bk_families SET archived=0 WHERE id=?').run(famId);
+ const profile=await req('/admin/population/'+member.id,admin).then(r=>r.text());
+ assert.match(profile,/Chef de famille à saisir/);
+ assert.match(profile,/Enregistré — non consultable/);
+ assert.doesNotMatch(profile,new RegExp(member.code_hash));
+ assert.doesNotMatch(profile,new RegExp(code));
+ assert.equal(db.prepare('SELECT code_hash FROM bk_members WHERE id=?').get(member.id).code_hash,member.code_hash);
+});
