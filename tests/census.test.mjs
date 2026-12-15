@@ -11,7 +11,13 @@ const req=(path,cookie='',fields=null,site=origin)=>worker.fetch(new Request(ori
 const ck=r=>r.headers.get('set-cookie').split(';')[0];
 const token=(markup,k)=>markup.match(new RegExp('name="'+k+'" value="([^"]+)"'))[1];
 const base={sex:'Masculin',residence:'Bouakro',declarant_type:'Pour moi-même',consent:'1'};
-const submit=async(fields,docs=[])=>{const r=await req('/recensement');assert.equal(r.status,200);const form=new FormData();for(const [k,v] of Object.entries({...base,...fields,census_csrf:token(await r.text(),'census_csrf')}))form.set(k,v);for(const [name,v] of docs)form.append('documents',new Blob([v]),name);const out=await req('/recensement',ck(r),form);assert.equal(out.status,200,await out.clone().text());assert.match(await out.text(),/Dossier transmis/);return db.prepare('SELECT * FROM bk_census WHERE name=?').get(fields.name)};
+const submit=async(fields,docs=[])=>{const r=await req('/recensement');assert.equal(r.status,200);const form=new FormData();for(const [k,v] of Object.entries({...base,...fields,census_csrf:token(await r.text(),'census_csrf')})){if(Array.isArray(v)){for(const x of v)form.append(k,x)}else form.set(k,v);}for(const [name,v] of docs)form.append('documents',new Blob([v]),name);const out=await req('/recensement',ck(r),form);assert.equal(out.status,200,await out.clone().text());assert.match(await out.text(),/Dossier transmis/);return db.prepare('SELECT * FROM bk_census WHERE name=?').get(fields.name||fields.surname+' '+fields.given_names)};
+const trackingRef=row=>'REC-'+row.id.slice(0,12).toUpperCase();
+const track=async(reference)=>{
+ const page=await req('/recensement');const markup=await page.text();
+ assert.match(markup,/Suivre mon recensement/);
+ return req('/recensement',ck(page),{census_csrf:token(markup,'census_csrf'),census_action:'track',reference});
+};
 const decisions=(row,values={})=>Object.fromEntries([...Object.keys(JSON.parse(row.data)),...db.prepare('SELECT id FROM bk_census_files WHERE census_id=?').all(row.id).map(x=>'file_'+x.id)].map(k=>['decision_'+k,values[k]||'approved']));
 test('Recensement public, contrôle par champ, documents privés, nouvelle famille, liens automatiques, refus, fusion et migration',async()=>{
  const home=await req('/');assert.match(await home.text(),/href="\/recensement"/);
@@ -22,6 +28,9 @@ test('Recensement public, contrôle par champ, documents privés, nouvelle famil
  assert.equal((await req('/recensement',ck(page),{...base,name:'Intrus',head:'Autre',census_csrf:ct,consent:'0'})).status,400);
  const father=await submit({name:'Kouakou Père',head:'KOUAKOU PÈRE',birth:'1970-05-10',family_name:'Famille Test Census',children:'Kouakou Fils',profession:'Agriculteur'},[['justif.pdf','%PDF-1.4'],['refuse.pdf','%PDF-1.5']]);
  assert.equal(db.prepare('SELECT COUNT(*) n FROM bk_members').get().n,0);
+ const pending=await track(trackingRef(father).toLowerCase());assert.equal(pending.status,200);
+ const pendingHTML=await pending.text();assert.match(pendingHTML,/En attente de vérification/);assert.doesNotMatch(pendingHTML,/Kouakou Père|Agriculteur|justif\.pdf/);
+ assert.match(pending.headers.get('cache-control'),/no-store/);
  const attached=db.prepare('SELECT * FROM bk_census_files WHERE census_id=? ORDER BY filename').all(father.id);
  const adminPage=await req('/?connexion=admin'),login=await req('/login',ck(adminPage),{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD,login_csrf:token(await adminPage.text(),'login_csrf')});
  assert.equal(login.status,303);const admin=ck(login),a=token(await (await req('/admin/dashboard',admin)).text(),'csrf');
@@ -34,9 +43,11 @@ test('Recensement public, contrôle par champ, documents privés, nouvelle famil
  assert.equal((await post(path,{action:'approve',family_choice:'new',member_choice:'new'})).status,400);
  const fieldReview=decisions(father,{profession:'refused',['file_'+attached[1].id]:'refused'});
  assert.equal((await post(path,{action:'save',...fieldReview})).status,303);
+ const checking=await track(trackingRef(father));assert.equal(checking.status,200);assert.match(await checking.text(),/En cours de vérification/);
  const approved=await post(path,{action:'approve',family_choice:'new',member_choice:'new',...fieldReview});
  assert.equal(approved.status,200,await approved.clone().text());assert.match(await approved.text(),/Identifiants de connexion Population/);
  const imported=db.prepare('SELECT * FROM bk_census WHERE id=?').get(father.id);
+ const valid=await track(trackingRef(father).replace('REC-',''));assert.equal(valid.status,200);const acceptedHTML=await valid.text();assert.match(acceptedHTML,/Recensement validé/);assert.doesNotMatch(acceptedHTML,/Kouakou Père|Agriculteur|justif\.pdf|BK-M-/);
  assert.equal(imported.status,'approved');assert.equal(db.prepare('SELECT profession FROM bk_members WHERE id=?').get(imported.member_id).profession,'');
  assert.equal(db.prepare('SELECT count(*) n FROM bk_media').get().n,1);
  assert.equal((await post(path,{action:'approve',family_choice:'new',member_choice:'new',...fieldReview})).status,409);
@@ -64,6 +75,67 @@ test('Recensement public, contrôle par champ, documents privés, nouvelle famil
  const rejected=await submit({name:'Refus Test',head:'Kouakou Père'});
  assert.equal((await post('/admin/recensements/'+rejected.id,{action:'refuse',note:'Dossier incomplet'})).status,303);
  assert.equal(db.prepare('SELECT status FROM bk_census WHERE id=?').get(rejected.id).status,'refused');
+ const denied=await track(trackingRef(rejected));assert.equal(denied.status,200);const deniedHTML=await denied.text();assert.match(deniedHTML,/Recensement rejeté/);assert.doesNotMatch(deniedHTML,/Dossier incomplet|Refus Test/);
  assert.equal(db.prepare('SELECT COUNT(*) n FROM bk_members').get().n,3);
  const migration=fs.readFileSync(new URL('../migrations/0004_recensement.sql',import.meta.url),'utf8');db.exec(migration);db.exec(migration);assert.equal(db.prepare('SELECT COUNT(*) n FROM bk_census').get().n,5);
+});
+
+
+test('Suivi public : ancien numéro, confidentialité, référence inconnue ou ambiguë, CSRF et limitation indépendante',async()=>{
+ db.prepare("DELETE FROM bk_rate WHERE key LIKE 'census:track:%'").run();
+ const p='fa0b1c2d3e4f';
+ const insert=db.prepare("INSERT INTO bk_census(id,name,head,data) VALUES(?,?,?,?)");
+ insert.run(p+'0'.repeat(52),'Nom confidentiel test','Chef confidentiel test','{}');
+ const before=db.prepare('SELECT COUNT(*) n FROM bk_census').get().n;
+ const ok=await track(' rec - fa0b1c2d3e4f ');assert.equal(ok.status,200);
+ const markup=await ok.text();assert.match(markup,/En attente de vérification/);assert.doesNotMatch(markup,/Nom confidentiel test|Chef confidentiel test/);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM bk_census').get().n,before);
+ const bad=await track('REC-123');assert.equal(bad.status,400);assert.match(await bad.text(),/numéro d’enregistrement valide/);
+ const missing=await track('REC-ffffffffffff');assert.equal(missing.status,404);assert.match(await missing.text(),/Impossible de retrouver/);
+ insert.run(p+'1'.repeat(52),'Autre nom confidentiel','Autre chef','{}');
+ const collision=await track('REC-'+p);assert.equal(collision.status,404);assert.doesNotMatch(await collision.text(),/Autre nom confidentiel/);
+ const page=await req('/recensement');const t=token(await page.text(),'census_csrf');
+ assert.equal((await req('/recensement','',{census_action:'track',reference:'REC-'+p,census_csrf:t})).status,403);
+ assert.equal((await req('/recensement',ck(page),{census_action:'track',reference:'REC-'+p,census_csrf:t},'https://evil.example')).status,403);
+ const deposits=db.prepare("SELECT attempts FROM bk_rate WHERE key LIKE 'census:%' AND key NOT LIKE 'census:track:%'").all();
+ db.prepare("UPDATE bk_rate SET attempts=30 WHERE key LIKE 'census:track:%'").run();
+ const limited=await track('REC-'+p);assert.equal(limited.status,429);assert.match(await limited.text(),/Trop de vérifications/);
+ assert.deepEqual(db.prepare("SELECT attempts FROM bk_rate WHERE key LIKE 'census:%' AND key NOT LIKE 'census:track:%'").all(),deposits);
+});
+
+
+test('Formulaire enrichi : rubriques sans doublons, identité séparée, âge dérivé, besoins multiples, validation et confidentialité',async()=>{
+ db.prepare("DELETE FROM bk_rate WHERE key LIKE 'census:%'").run();
+ const page=await req('/recensement'),markup=await page.text();
+ for(const name of ['surname','given_names','maiden_name','origin_country','origin_region','phone_secondary','identity_issue','identity_place','birth_registration_year','civil_registry','voter_card','social_security','available_documents','father_status','mother_status','father_origin','mother_origin','guardian_name','previous_residence','arrival_reason','gps','disability','functional_difficulty','assistance_need','cmu','other_health_cover','health_access','social_aid','vulnerability','social_support','dwelling_type','room_count','household_size','wall_material','roof_type','floor_type','energy_source','water','toilet_type','wastewater','waste_management','internet','mutual','cooperative','women_group','youth_group','community_role','customary_role','religious_role','community_availability','owns_house','owns_urban_land','owns_farm_land','owns_farm','owns_commercial','owns_business','property_locations','property_rights','property_documents','emergency_relation','emergency_residence','suggestions']){
+  assert.equal((markup.match(new RegExp('name="'+name+'"','g'))||[]).length,1,name);
+ }
+ assert.equal((markup.match(/name="name"/g)||[]).length,0);
+ assert.equal((markup.match(/name="needs_priorities"/g)||[]).length,11);
+ assert.equal((markup.match(/name="portrait"/g)||[]).length,1);
+ assert.equal((markup.match(/name="documents"/g)||[]).length,1);
+ const csrf=token(markup,'census_csrf');
+ const invalid=await req('/recensement',ck(page),{...base,surname:'Test',head:'Chef Nouveau',census_csrf:csrf});
+ assert.equal(invalid.status,400);assert.match(await invalid.text(),/Prénoms/);
+ const badGPS=await req('/recensement',ck(page),{...base,surname:'Test',given_names:'GPS',head:'Chef Nouveau',gps:'99, 5',census_csrf:csrf});
+ assert.equal(badGPS.status,400);assert.match(await badGPS.text(),/Coordonnées GPS invalides/);
+ const record=await submit({surname:'Nouveau',given_names:'Yann Test',head:'Chef Nouveau',birth:'1999-01-02',estimated_age:'12',maiden_name:'AncienNom',origin_country:'Côte d’Ivoire',phone_secondary:'0100000000',gps:'7.7000, -5.2000',cmu:'Oui',vulnerability:'Information privée test',owns_house:'Non',room_count:'3',needs_priorities:['Emploi','Accès à l’eau potable','Emploi'],suggestions:'Bibliothèque villageoise'});
+ const data=JSON.parse(record.data);
+ assert.equal(record.name,'Nouveau Yann Test');assert.equal(data.surname,'Nouveau');assert.equal(data.given_names,'Yann Test');assert.equal(data.name,undefined);assert.equal(data.estimated_age,undefined);
+ assert.equal(data.needs_priorities,'Emploi; Accès à l’eau potable');
+ assert.equal(data.cmu,'Oui');
+ const adminPage=await req('/?connexion=admin'),login=await req('/login',ck(adminPage),{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD,login_csrf:token(await adminPage.text(),'login_csrf')});
+ assert.equal(login.status,303);const admin=ck(login),a=token(await (await req('/admin/dashboard',admin)).text(),'csrf');
+ const path='/admin/recensements/'+record.id;
+ const review=await req(path,admin);const html=await review.text();assert.match(html,/decision_surname/);assert.match(html,/decision_given_names/);assert.doesNotMatch(html,/name="decision_name"/);assert.match(html,/decision_cmu/);assert.match(html,/decision_needs_priorities/);assert.match(html,/Âge calculé/);
+ const noGiven=await req(path,admin,{csrf:a,action:'approve',family_choice:'new',member_choice:'new',...decisions(record,{given_names:'refused'})});
+ assert.equal(noGiven.status,400);
+ const accepted=await req(path,admin,{csrf:a,action:'approve',family_choice:'new',member_choice:'new',...decisions(record,{vulnerability:'refused'})});
+ assert.equal(accepted.status,200,await accepted.clone().text());
+ const r=db.prepare('SELECT * FROM bk_census WHERE id=?').get(record.id);
+ const m=db.prepare('SELECT * FROM bk_members WHERE id=?').get(r.member_id);assert.equal(m.name,'Nouveau Yann Test');
+ const profile=await req('/admin/population/'+m.id,admin);const profileText=await profile.text();assert.match(profileText,/Bibliothèque villageoise/);assert.match(profileText,/Emploi; Accès à l’eau potable/);assert.doesNotMatch(profileText,/Information privée test/);
+ const status=await track(trackingRef(record));assert.equal(status.status,200);assert.doesNotMatch(await status.text(),/Nouveau Yann Test|Bibliothèque villageoise|7\.7000|0100000000/);
+ const unknownAge=await submit({surname:'Nouveau',given_names:'Âge inconnu',head:'Chef Nouveau',estimated_age:'47'});
+ assert.equal(JSON.parse(unknownAge.data).estimated_age,'47');
 });

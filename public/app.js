@@ -65,3 +65,23 @@ document.addEventListener('click',e=>{
  const btn=e.target.closest('[data-census-decision]');if(!btn)return;
  btn.closest('form')?.querySelectorAll('select[name^="decision_"]').forEach(s=>{s.value=btn.dataset.censusDecision});
 });
+
+// One source of age: the date of birth whenever supplied.
+for(const f of document.querySelectorAll('.census-form form')){
+ const birth=f.querySelector('[name="birth"]'), estimate=f.querySelector('[data-census-age]'), label=f.querySelector('[data-census-age-label]');
+ if(!birth||!estimate||!label)continue;
+ const updateAge=()=>{
+  if(birth.value){
+   const b=new Date(birth.value+'T00:00:00Z'),now=new Date();
+   let years=now.getUTCFullYear()-b.getUTCFullYear();
+   if(now.toISOString().slice(5,10)<birth.value.slice(5,10))years--;
+   estimate.disabled=true;estimate.value=years>=0&&Number.isFinite(years)?String(years):'';
+   label.textContent='Âge calculé automatiquement à partir de la date de naissance.';
+  }else{
+   if(estimate.disabled)estimate.value='';
+   estimate.disabled=false;
+   label.textContent='Indiquez l’âge estimé si la date de naissance est inconnue.';
+  }
+ };
+ birth.addEventListener('input',updateAge);updateAge();
+}

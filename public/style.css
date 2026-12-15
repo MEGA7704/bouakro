@@ -331,3 +331,28 @@ body{min-width:0}
 .census-form .record-section{padding:24px clamp(17px,3vw,34px)}.census-form .formgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}.census-form label{margin-bottom:0}.census-form input,.census-form select{min-height:44px}.census-form input.check{min-height:0}.census-submit{margin-top:18px}
 .census-review-section{padding:18px 0;border-bottom:1px solid var(--line)}.census-review-section td{min-width:125px;max-width:500px;overflow-wrap:anywhere}.census-review-section td:last-child{width:180px}.census-review-section label{margin:0}.census-review-tools{margin-bottom:10px}
 @media(max-width:620px){.census-form .formgrid{grid-template-columns:1fr}.census-submit{width:100%}.census-page{padding:0 12px}.census-review-section td{min-width:110px}.census-review-section td:last-child{min-width:150px}}
+
+/* Suivi public par numéro d'enregistrement */
+.census-track{padding:clamp(18px,3vw,32px);margin-bottom:22px;border-top:4px solid var(--green);scroll-margin-top:20px}
+.census-track-head h2{margin:0 0 6px;font-size:clamp(20px,3vw,26px)}.census-track-head p{margin:0 0 16px;color:var(--muted)}
+.census-track-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px;max-width:760px}
+.census-track-form label{margin:0}.census-track-form input{min-height:45px;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.census-track-form button{min-height:45px;white-space:nowrap}
+.census-track-hint{margin:12px 0 0;font-size:13px}
+.census-track-result{margin-top:18px;padding:16px 20px;border:1px solid var(--line);border-radius:10px}
+.census-track-result p{margin:8px 0}.census-track-result dl{margin:12px 0 0}
+.census-status-label{display:inline-block;font-size:17px;font-weight:750}
+.census-status-pending{background:#fff8e7;border-color:#ead49c;color:#785014}
+.census-status-approved{background:#edf7ee;border-color:#b7d7bb;color:#245c37}
+.census-status-refused{background:#fff0ee;border-color:#efc4be;color:#8e342b}
+@media(max-width:620px){.census-track-form{grid-template-columns:1fr}.census-track-form button{width:100%}.census-track-result{padding:13px}}
+
+/* Rubriques enrichies du recensement */
+.census-form .record-section small{display:block;color:var(--muted);font-size:12px;margin:4px 0 0}
+.census-form input:disabled{background:#f0f3ee;color:var(--muted);opacity:1}
+.census-options{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.census-options legend{padding:0 8px;font-weight:700}
+.census-option-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.census-option-grid label{display:flex;gap:8px;align-items:center;min-width:0;font-weight:400}
+.census-option-grid input.check{flex:none;width:18px;height:18px;min-height:18px;margin:0}
+@media(max-width:620px){.census-option-grid{grid-template-columns:1fr}}

@@ -61,3 +61,13 @@ Six scénarios passent : nouvelle structure de fiche, biographies existantes, im
 - Contrôle champ par champ et document par document, sauvegarde des décisions, rejet du dossier et blocage de la double intégration.
 - Création de famille et de membre, maintien d'un seul membre en cas de doublon exact, réutilisation de la famille malgré différences de casse et espaces, ajout de liens ascendant/descendant et conjoint entre familles par matricule, accès à la déclaration validée sur fiche administrative.
 - Migration 0004 réexécutable. Tester sur Cloudflare en environnement de prévisualisation avant utilisation réelle.
+
+## V1.3.9 — Suivi par numéro
+- Vérifier les statuts avant décision, après sauvegarde d’une décision, après validation et après rejet. Vérifier les références V1.3.8, la casse et les espaces.
+- Vérifier qu’un numéro inconnu, mal formé ou ambigu ne dévoile aucun dossier; absence de nom, document et motif interne dans les résultats; en-têtes no-store.
+- Refus CSRF et origine étrangère; limitation indépendante des dépôts; aucune création de dossier par le suivi.
+
+## V1.3.10 — Recensement enrichi
+- Présence unique des champs, identité séparée et nom complet dérivé, âge calculé ou estimé, validation des coordonnées GPS, choix multiples sans doublon.
+- Réception des informations dans le contrôle administratif, refus d'une identité partiellement validée, intégration du nom complet et des informations approuvées, exclusion des informations rejetées de la fiche, confidentialité du suivi public.
+- Compatibilité des anciens dossiers et des formulaires V1.3.8/9 testée par les parcours précédents.
