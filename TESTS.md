@@ -105,3 +105,6 @@ Six scénarios passent : nouvelle structure de fiche, biographies existantes, im
 - Rectification d'un dossier approuvé et sauvegarde de la déclaration initiale, corbeille des dossiers et familles, révocation des sessions lors de l'archive du membre.
 - Modification et suppression d'une cotisation vide / déclaration de paiement en attente, refus de supprimer une cotisation liée à un paiement ou un paiement confirmé, archivage et republication de l'Histoire.
 - Vérifier visuellement après déploiement puis configurer les autorisations générales et individuelles sur de vrais comptes de test (aucune donnée personnelle réelle n'a servi aux tests).
+
+## V1.4.0
+Deux nouveaux tests de parcours vérifient les statistiques, le registre paginé et son export, la vue du village, les champs spécifiques, le vote unique, l'assistance privée, la validation de rectification sensible, le suivi de complément confidentiel et le journal financier (référence unique, contrôle et contre-écriture). Les 21 tests précédents restent exécutés. Exécution locale par `npm test`.

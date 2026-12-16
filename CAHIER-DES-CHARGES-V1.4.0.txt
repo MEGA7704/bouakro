@@ -1,0 +1,530 @@
+I. PILOTAGE
+1. Tableau de bord
+Développer un tableau de bord administratif professionnel, dynamique et interactif permettant au Super Administrateur d’avoir une vue globale de la situation du village de BOUAKRO.
+Afficher automatiquement les indicateurs suivants :
+•	Population totale recensée et validée ;
+•	Nombre d’hommes et de femmes ;
+•	Nombre d’enfants (0-5 ans), de jeunes (5-18 ans), d’adultes (18-50 ans) et de personnes âgées (50 + ans);
+•	Population résidente et non résidente ;
+•	Nombre de familles et de ménages ;
+•	Nombre de quartiers ;
+•	Nombre de naissances et de décès ;
+•	Nombre de mariages ;
+•	Nombre de recensements en attente ;
+•	Situation scolaire et professionnelle de la population ;
+•	Nombre d’associations ;
+•	Nombre de projets en cours ;
+•	Situation financière du village ;
+•	Montant des cotisations collectées et restant à percevoir ;
+•	Notifications et alertes importantes.
+Présenter les informations sous forme de cartes statistiques, de graphiques, de tableaux et d’indicateurs de performance.
+Rendre chaque carte statistique cliquable afin d’accéder directement aux données détaillées du module correspondant.
+Toutes les statistiques doivent être calculées automatiquement à partir des données réelles enregistrées dans la base de données, sans saisie manuelle ni données fictives.
+Utiliser toute la largeur disponible de la page et adopter une présentation professionnelle, responsive, harmonieuse et correctement alignée.
+2. Recensements
+Développer un module complet de recensement de la population du village de BOUAKRO, accessible depuis la page d’accueil publique et l’espace administratif.
+La fiche de recensement doit comprendre les sections suivantes :
+Permettre l’importation de plusieurs photographies et documents justificatifs.
+À la soumission du formulaire, générer automatiquement un numéro unique d’enregistrement permettant au demandeur de suivre l’état de son recensement.
+Prévoir les statuts suivants :
+•	À compléter ;
+•	Validé ;
+•	Rejeté.
+Permettre à l’administrateur de consulter, rechercher, filtrer, modifier, compléter, valider, rejeter, supprimer et imprimer A4 les fiches de recensement.
+En cas de rejet ou de demande de complément, permettre à l’administrateur de préciser le motif.
+Après validation :
+Toute création d’une personne dans la population générale doit obligatoirement provenir d’un recensement validé.
+Mettre en place un système de détection des doublons et de vérification de la cohérence des informations.
+3. Population générale
+Développer un registre numérique centralisé de la population générale du village de BOUAKRO.
+Ce module doit être alimenté exclusivement par les recensements validés.
+Afficher la liste dynamique et interactif  et cliquable des personnes avec :
+•	Petite Photo d’identité ;
+•	Matricule individuel ;
+•	Nom et prénoms ;
+•	Sexe ;
+•	Date de naissance et âge ;
+•	Famille d’appartenance ;
+•	Chef de famille ;
+•	Quartier ;
+•	Lieu de résidence ;
+•	Profession ;
+•	Situation matrimoniale ;
+•	Statut de la personne.
+Prévoir les statuts suivants : vivant, décédé, résident, non-résident et autres statuts configurables.
+Le clic sur une personne doit ouvrir une fiche individuelle complète comprenant toutes les informations issues de son recensement, ses liens familiaux, ses documents, ses photographies, ses biens, ses faits individuels et son historique administratif.
+Permettre à l’administrateur de rechercher, filtrer, trier, consulter, modifier, supprimer, imprimer et exporter les informations selon ses autorisations.
+Prévoir une pagination configurable pour les listes
+Permettre à chaque personne recensée de se connecter à son espace personnel sécurisé afin de consulter ses informations et de modifier uniquement les rubriques autorisées par l’administrateur.
+Les modifications sensibles doivent être soumises à une validation administrative.
+Toute modification validée doit être automatiquement répercutée dans les modules concernés, sans duplication des données.
+4. Familles
+Développer un module professionnel de gestion des familles, des ménages et de la généalogie du village de BOUAKRO.
+Permettre la constitution et l’organisation des grandes familles à partir des informations issues des recensements validés.
+Chaque grande famille doit disposer d’une fiche comprenant :
+•	Nom de la grande famille ;
+•	Origine de la famille ;
+•	Chef de famille actuel ;
+•	Anciens chefs de famille ;
+•	Histoire de la famille ;
+•	Membres de la famille ;
+•	Ménages rattachés ;
+•	Regrouper en liste de lien justifier (Photographies et documents)  lier à la famille ;
+•	faits historiques  liés à la famille.
+Gérer les différents liens de parenté : père, mère, fils, fille, frère, sœur, époux, épouse, grand-père, grand-mère, petit-fils, petite-fille, oncle, tante, neveu, nièce, cousin, cousine, demi-frère, demi-sœur, beau-père, belle-mère, gendre, belle-fille, parent adoptif et autres relations configurables.
+Générer automatiquement les relations réciproques et les arbres généalogiques à partir des liens vérifiés.
+Supprimer la section  des ascendants, descendants, fratries et alliances matrimoniales.
+Chaque membre affiché doit être cliquable afin d’accéder à sa fiche individuelle.
+Intégrer la gestion des ménages avec identification du chef de ménage, des membres, du lieu de résidence et des conditions d’habitation.
+Permettre à l’administrateur de créer, modifier, fusionner, réorganiser et supprimer les familles, et ménages, sans supprimer accidentellement les fiches individuelles de leurs membres.
+Prévoir l’impression des fiches familiales, des listes de membres et des arbres généalogiques selon les autorisations accordées.
+II. ADMINISTRATION
+1. Vue du village
+Développer un module « Vue du village » permettant de présenter une vision générale, géographique, démographique, économique, sociale et patrimoniale du village de BOUAKRO.
+Organiser la page autour des sections suivantes :
+•	Présentation générale du village ;
+•	Situation géographique ;
+•	Superficie et limites territoriales ;
+•	Cartographie du village ;
+•	Organisation territoriale ;
+•	Répartition de la population ;
+•	Foncier et patrimoine ;
+•	Agriculture et élevage ;
+•	Commerce et activités économiques ;
+•	Éducation et formation ;
+•	Emploi et chômage ;
+•	Santé et conditions de vie ;
+•	Infrastructures et équipements ;
+•	Ressources naturelles ;
+•	Potentiel de développement.
+Intégrer une carte interactive permettant de localiser les quartiers, infrastructures, lieux historiques, parcelles et équipements communautaires.
+Permettre l’enregistrement des coordonnées GPS, superficies, photographies et documents associés aux différents espaces.
+Afficher les statistiques démographiques, économiques, foncières, scolaires et professionnelles issues des recensements validés.
+Permettre à l’administrateur de compléter les informations générales du village, de modifier les données territoriales et de gérer les éléments cartographiques.
+Distinguer clairement les informations déclaratives, les données vérifiées et les limites foncières officiellement reconnues.
+Éviter toute double saisie des informations déjà disponibles dans les autres modules.
+Afficher ses infos « Vue du village » sur la page d’accueil du site.
+2. Chefferie
+Développer un module complet de gestion de la chefferie traditionnelle et de l’administration villageoise de BOUAKRO.
+Permettre la gestion des fonctions suivantes :
+•	Chef du village ;
+•	Chef de terre ;
+•	Chef de famille ;
+•	Chef de quartier ;
+•	Notables ;
+•	Conseillers ;
+•	Secrétaire général ;
+•	Trésorier ;
+•	Responsables des jeunes ;
+•	Responsables des femmes ;
+•	Autres fonctions traditionnelles et administratives configurables.
+Chaque responsable doit être sélectionné dans la population générale et disposer d’une fiche de fonction comprenant sa photographie, son identité, sa fonction, sa date de nomination, sa durée de mandat, ses responsabilités, ses documents de nomination et son historique.
+Permettre la gestion de la succession des chefs et des anciens responsables.
+Générer un organigramme interactif de la chefferie.
+Intégrer les fonctionnalités suivantes :
+•	Gestion des réunions et conseils ; 
+•	Gestion des convocations et Suivi des affaires et différends soumis à la chefferie (edition, impression), un numero administrative et un espace pour rédaction du pv à l’issu de cette convocation et possibilité de joindre de pv signé;
+•	Gestion des décisions ;
+•	Gestion des courriers entrants et sortants avec possibilité de joindre les fichiers;
+•	Gestion des communiqués du village (doivent s’afficher sur page d’accueil);
+•	Gestion des demandes administrative des populations ;
+•	Gestion des attestations délivrées par la chefferie ;
+•	Gestion des audiences et Suivi avec un numero administrative et un espace pour rédaction du pv à l’issu de cette rencontre et possibilité de joindre des fichiers
+Permettre l’attribution d’un numéro de référence unique à chaque document administratif.
+Prévoir des modèles de documents personnalisables, avec possibilité de génération, d’impression et d’archivage.
+Restreindre l’accès aux affaires confidentielles aux personnes expressément autorisées.
+3. Quartiers
+Développer un module de gestion administrative et territoriale des quartiers du village de BOUAKRO.
+Permettre la création de quartiers avec les informations suivantes :
+•	Nom du quartier ;
+•	Description ;
+•	Historique ;
+•	Date de création ;
+•	Chef de quartier ;
+•	Limites territoriales ;
+•	Superficie ;
+•	Coordonnées géographiques ;
+•	Photographies et documents.
+Le chef de quartier doit être sélectionné parmi les personnes enregistrées dans la population générale.
+Rattacher automatiquement les habitants, familles et ménages aux quartiers indiqués dans leurs fiches de recensement.
+Afficher pour chaque quartier :
+•	Population totale ;
+•	Répartition par sexe et âge ;
+•	Nombre de familles ;
+•	Nombre de ménages ;
+•	Infrastructures disponibles ;
+•	Activités économiques ;
+•	Situation scolaire et professionnelle ;
+•	Besoins prioritaires ;
+•	Projets de développement ;
+•	Événements et activités communautaires.
+Permettre la consultation de la liste des habitants et l’accès à leurs fiches individuelles selon les autorisations accordées.
+Intégrer une représentation cartographique des quartiers.
+Permettre à l’administrateur de créer, modifier, fusionner, réorganiser ou supprimer les quartiers, tout en préservant les données des personnes qui y sont rattachées.
+4. Infrastructures
+Développer un module de recensement, de gestion et de suivi des infrastructures du village de BOUAKRO.
+Prévoir des catégories configurables comprenant notamment :
+•	Établissements scolaires ;
+•	Centres de santé ;
+•	Pompes hydrauliques ;
+•	Réseaux d’eau potable ;
+•	Réseaux électriques ;
+•	Routes et pistes ;
+•	Marchés ;
+•	Foyers polyvalents ;
+•	Lieux de culte ;
+•	Équipements sportifs ;
+•	Bâtiments administratifs ;
+•	Cimetières ;
+•	Installations de télécommunication ;
+•	Autres équipements communautaires.
+Chaque infrastructure doit disposer d’une fiche comprenant son nom, sa catégorie, sa localisation, ses coordonnées GPS, sa date de construction, sa date de mise en service, son propriétaire, son gestionnaire, son financement, sa capacité, son état et ses besoins d’entretien.
+Prévoir les statuts suivants :
+•	Fonctionnelle ;
+•	Partiellement fonctionnelle ;
+•	Non fonctionnelle ;
+•	En construction ;
+•	En réhabilitation ;
+•	Abandonnée.
+•	Autres (à préciser)
+Permettre l’enregistrement des pannes, interventions, réparations, dépenses d’entretien et besoins de réhabilitation.
+Associer les infrastructures aux quartiers et aux projets de développement concernés.
+Permettre l’importation de plusieurs photographies, plans, factures, rapports techniques et autres documents.
+Afficher les infrastructures sur une carte interactive et générer des rapports sur leur état général.
+5. Solidarité
+Développer un module de gestion des actions de solidarité, d’entraide et d’assistance communautaire du village de BOUAKRO.
+Permettre la création de programmes d’assistance concernant notamment :
+•	Assistance aux personnes vulnérables ;
+•	Soutien aux personnes âgées ;
+•	Assistance aux personnes en situation de handicap ;
+•	Assistance médicale ;
+•	Soutien aux familles endeuillées ;
+•	Assistance aux orphelins ;
+•	Soutien scolaire ;
+•	Aide alimentaire ;
+•	Assistance aux victimes de sinistres ;
+•	Soutien aux familles en difficulté.
+•	Autres (à préciser)
+Permettre l’identification des bénéficiaires à partir de la population générale et des familles enregistrées.
+Chaque dossier d’assistance doit comprendre le bénéficiaire, le motif, la nature de l’aide, la date de demande, le montant sollicité, le montant accordé, les justificatifs, le responsable du dossier et son statut.
+A travers un bouton « demande d’assistance communautaire » sur la page d’accueil Prévoir un processus de demande, d’étude, de validation, de rejet et d’attribution de l’aide.
+Permettre la gestion des dons financiers, des dons en nature, des donateurs et des distributions.
+Associer les opérations financières validées à la trésorerie et les campagnes de contribution au module Cotisations Wave.
+Produire des rapports sur les aides accordées, les bénéficiaires, les ressources collectées et les ressources distribuées.
+Protéger strictement les informations personnelles, médicales et sociales des bénéficiaires.
+6. Associations
+Développer un module de gestion des associations, mutuelles, coopératives, groupements et organisations communautaires du village de BOUAKRO.
+Chaque organisation doit disposer d’une fiche comprenant :
+•	Dénomination ;
+•	Sigle ;
+•	Type d’organisation ;
+•	Date de création ;
+•	Objet et missions ;
+•	Siège social ;
+•	Coordonnées ;
+•	Statut juridique ;
+•	Numéro de récépissé, si disponible ;
+•	Composition du bureau ;
+•	Liste des membres ;
+•	Activités ;
+•	Projets ;
+•	Ressources financières ;
+•	Photographies et documents.
+Permettre la sélection des responsables et des membres parmi les personnes recensées dans la population générale avec possibilité de modifier.
+Associer les organisations aux événements et projets communautaires auxquels elles participent.
+Permettre à l’administrateur de créer, consulter, modifier, suspendre, réactiver, supprimer et imprimer les fiches des organisations.
+7. Projets de développement
+Développer un module complet de planification, de gestion et de suivi des projets de développement du village de BOUAKRO. Permettre à l’administrateur de marquer les projet :
+•	Projet à voter ;
+•	Projet sans vote
+Chaque projet doit disposer d’une fiche comprenant :
+•	Intitulé du projet ;
+•	Code unique ;
+•	Domaine d’intervention ;
+•	Description ;
+•	Justification ;
+•	Objectifs ;
+•	Bénéficiaires ;
+•	Localisation ;
+•	Responsable du projet ;
+•	Partenaires ;
+•	Prestataires ;
+•	Budget prévisionnel ;
+•	Sources de financement ;
+•	Date de début ;
+•	Date prévisionnelle de fin ;
+•	Calendrier des activités ;
+•	Indicateurs de résultats ;
+•	Photographies et documents.
+sur la page d’accueil afficher le projet avec un bouton « je vote », le clic ouvre un popup pour identification du membre. Si correcte, ouvre la page du projet les details  et au bas 2 boutons « je donne mon accord » - « je regrette »
+Permettre la subdivision des projets en phases, activités, tâches et objectifs intermédiaires.
+Afficher le taux d’avancement physique et financier, les dépenses engagées, le budget restant, les retards et les difficultés rencontrées.
+Intégrer un calendrier de réalisation et un diagramme de Gantt.
+Associer les dépenses et financements validés au module Trésorerie.
+Permettre la gestion des rapports de chantier, comptes rendus, devis, factures, contrats, photographies avant et après réalisation.
+Générer automatiquement des rapports périodiques et des bilans de clôture des projets.
+8. Événements
+Développer un module de gestion et de planification des événements du village de BOUAKRO.
+Prévoir des catégories d’événements configurables :
+•	Réunions ;
+•	Assemblées générales ;
+•	Funérailles ;
+•	Mariages ;
+•	Cérémonies traditionnelles ;
+•	Fêtes communautaires ;
+•	Manifestations culturelles ;
+•	Activités sportives ;
+•	Activités religieuses ;
+•	Visites officielles ;
+•	Campagnes de sensibilisation ;
+•	Autres événements.
+Chaque événement doit disposer d’une fiche comprenant son intitulé, sa catégorie, sa description, son organisateur, ses responsables, son lieu, ses dates et heures, son programme, ses participants, son budget et son statut le tout dois etre consultable a partir de la page d’accueil. le clic ouvre un popup pour identification du membre. Si correcte, ouvre la page
+Prévoir un calendrier interactif avec affichage journalier, hebdomadaire, mensuel et annuel.
+Intégrer la gestion des contributions.
+Permettre l’importation de plusieurs photographies, , comptes rendus et documents.
+Donner à l’administrateur la possibilité de publier ou non un événement sur l’espace public du site.
+Prévoir des notifications et rappels pour les événements à venir.
+Conserver l’historique des événements réalisés, annulés ou reportés avec possibilité de suprimer.
+9. Histoire et traditions
+Développer un module de conservation, de documentation et de valorisation de l’histoire, des traditions et du patrimoine culturel du village de BOUAKRO. tout dois etre consultable a partir de la page d’accueil.
+Organiser les contenus selon les catégories suivantes :
+Permettre à l’administrateur de créer, modifier, organiser, supprimer et publier des articles historiques.
+Intégrer un éditeur de texte enrichi permettant la mise en forme professionnelle des contenus.
+Permettre l’importation de plusieurs photographies, documents, fichiers audio .
+Associer les récits historiques aux personnes, familles, lieux et événements concernés.
+Permettre la publication des contenus autorisés sur la page publique « Histoire » du site.
+10. Faits individuels
+Développer un module permettant d’enregistrer, de documenter et de conserver les faits marquants de la vie des personnes appartenant au village de BOUAKRO.
+Prévoir notamment les catégories suivantes :
+Chaque fait doit être associé à une ou plusieurs personnes sélectionnées dans la population générale.
+La fiche d’un fait doit comprendre :
+•	Intitulé ;
+•	Catégorie ;
+•	Personnes concernées ;
+•	Date ou période ;
+•	Lieu ;
+•	Description détaillée ;
+•	Témoins ;
+•	Sources ;
+•	Photographies ;
+•	Documents justificatifs ;
+•	Niveau de confidentialité.
+Afficher automatiquement les faits enregistrés dans la fiche individuelle des personnes concernées et, lorsque cela est pertinent, dans leur fiche familiale.
+Présenter les faits sous forme de chronologie individuelle.
+Lorsqu’un fait validé implique une modification de la situation personnelle, actualiser les données concernées sans créer de doublon.
+Permettre à l’administrateur de créer, modifier, valider, supprimer et imprimer les faits individuels.
+Restreindre l’accès aux informations privées et confidentielles selon les autorisations accordées.
+11. Trésorerie
+Développer un module professionnel de gestion financière et comptable de la chefferie et du village de BOUAKRO.
+Permettre la gestion de plusieurs caisses et comptes financiers, notamment :
+•	Caisse principale ;
+•	Caisse de solidarité ;
+•	Caisse des projets ;
+•	Compte Wave ;
+•	Comptes bancaires ;
+•	Autres caisses configurables.
+Gérer les différentes opérations financières :
+•	Recettes ;
+•	Dépenses ;
+•	Cotisations ;
+•	Dons ;
+•	Subventions ;
+•	Contributions ;
+•	Frais administratifs ;
+•	Dettes ;
+•	Créances ;
+•	Transferts entre caisses ;
+•	Remboursements.
+Chaque opération doit comprendre une référence unique, une date, une catégorie, un libellé, un montant, un moyen de paiement, une caisse, un bénéficiaire ou payeur, un responsable et des justificatifs.
+Prévoir un processus d’enregistrement, de validation et d’annulation des opérations.
+Alimenter automatiquement la trésorerie à partir des paiements, cotisations, projets, événements et actions de solidarité validés.
+Empêcher le double enregistrement d’une même opération financière.
+Calculer automatiquement les soldes d’ouverture, recettes, dépenses, soldes de clôture et disponibilités financières.
+Générer les documents suivants :
+•	Journal général de caisse ;
+•	Journal mensuel ;
+•	Journal annuel ;
+•	Relevé par caisse ;
+•	État des recettes et dépenses ;
+•	Situation des dettes et créances ;
+•	Bilan financier ;
+•	Rapport financier par projet ou activité.
+Permettre l’impression et l’exportation en PDF et Excel.
+Les opérations financières validées ne doivent pas être effacées directement. Toute correction doit être effectuée par une opération d’annulation ou de régularisation traçable.
+III. FINANCES ET ARCHIVES
+1. Cotisations Wave
+Développer un module de gestion des campagnes de cotisation du village de BOUAKRO avec possibilité de règlement par Wave.
+Permettre la création de campagnes concernant notamment :
+•	Cotisations de développement ;
+•	Cotisations de solidarité ;
+•	Cotisations funéraires ;
+•	Cotisations pour les infrastructures ;
+•	Cotisations pour les événements ;
+•	Contributions exceptionnelles ;
+•	Cotisations annuelles ;
+•	Dons volontaires.
+Chaque campagne doit comprendre un intitulé, une description, un objectif financier, un montant individuel ou familial, une date de début, une échéance, les personnes concernées et les modalités de paiement.
+Permettre de cibler les cotisations par personne, famille, ménage, quartier, association ou catégorie de population.
+Prévoir des cotisations à montant fixe, libre, périodique ou payable en plusieurs versements.
+Afficher pour chaque cotisant le montant attendu, le montant versé, le solde restant et le statut de paiement.
+Intégrer un bouton de paiement Wave utilisant le lien de paiement configuré par l’administrateur.
+Exiger une référence de transaction lorsque la confirmation automatique du paiement n’est pas disponible.
+Permettre à l’administrateur de vérifier, confirmer ou rejeter les paiements déclarés.
+Ne considérer une cotisation comme payée qu’après confirmation effective de la réception des fonds.
+Générer automatiquement un reçu pour chaque paiement confirmé et transmettre l’opération à la trésorerie.
+Afficher les statistiques de collecte, les impayés, les échéances et le taux de réalisation des campagnes.
+2. Paiements
+Développer un module centralisé de gestion de tous les paiements effectués sur la plateforme BOUAKRO DIGITAL.
+Prendre en charge les paiements concernant :
+•	Cotisations ;
+•	Abonnements ;
+•	Dons ;
+•	Contributions ;
+•	Frais administratifs ;
+•	Projets ;
+•	Événements ;
+•	Autres prestations autorisées.
+Chaque paiement doit comprendre une référence interne unique, une référence externe de transaction, le payeur, le motif, le montant attendu, le montant reçu, le moyen de paiement, la date, les justificatifs et le statut.
+Prévoir les statuts suivants :
+•	En attente ;
+•	En cours de vérification ;
+•	Confirmé ;
+•	Rejeté ;
+•	Annulé ;
+•	Remboursé.
+Permettre à l’administrateur de consulter, vérifier, confirmer, rejeter et régulariser les paiements.
+Empêcher la réutilisation frauduleuse d’une même référence de transaction.
+Après confirmation, actualiser automatiquement le dossier concerné, générer un reçu et créer une seule opération correspondante dans la trésorerie.
+Permettre à chaque utilisateur de consulter son historique de paiement et ses reçus autorisés.
+Générer des rapports par période, moyen de paiement, catégorie, statut et payeur.
+3. Rapports
+Développer un module centralisé de génération de rapports administratifs, démographiques, sociaux, économiques et financiers du village de BOUAKRO.
+Permettre la génération des rapports suivants :
+•	Rapport général du village ;
+•	Rapport de recensement ;
+•	Rapport démographique ;
+•	Rapport par sexe et tranche d’âge ;
+•	Rapport des familles ;
+•	Rapport des ménages ;
+•	Rapport généalogique ;
+•	Rapport par quartier ;
+•	Rapport des naissances et décès ;
+•	Rapport matrimonial ;
+•	Rapport scolaire ;
+•	Rapport professionnel ;
+•	Rapport économique ;
+•	Rapport foncier et patrimonial ;
+•	Rapport des infrastructures ;
+•	Rapport des associations ;
+•	Rapport des actions de solidarité ;
+•	Rapport des projets de développement ;
+•	Rapport des événements ;
+•	Rapport des cotisations ;
+•	Rapport des paiements ;
+•	Rapport financier.
+Permettre la personnalisation des rapports par période, quartier, famille, catégorie, statut et autres critères pertinents.
+Donner la possibilité de sélectionner les colonnes, indicateurs et informations à inclure dans chaque rapport.
+Présenter les résultats sous forme de tableaux, graphiques et statistiques.
+Prévoir des modèles de rapports professionnels avec en-tête du village, logo, titre, période, date de génération, pagination et espace de signature.
+Permettre l’impression au format A4 et l’exportation en PDF, Excel et CSV selon les autorisations.
+Les rapports doivent être générés exclusivement à partir des données réelles de la base de données et respecter les restrictions de confidentialité.
+4. Paramètres
+Développer un module centralisé de configuration et d’administration générale de BOUAKRO DIGITAL.
+Organiser les paramètres en plusieurs sections :
+Informations générales
+•	Nom du village ;
+•	Logo ;
+•	Photographie du chef du village ;
+•	Adresse ;
+•	Contacts ;
+•	Présentation générale ;
+•	Informations administratives.
+Utilisateurs et autorisations
+•	Création des comptes administrateurs ;
+•	Gestion des rôles ;
+•	Autorisations par module ;
+•	Autorisations de consultation, création, modification, suppression, validation, impression et exportation ;
+•	Suspension et réactivation des comptes.
+Paramètres de recensement
+•	Configuration des champs ;
+•	Champs obligatoires et facultatifs ;
+•	Valeurs par défaut ;
+•	Listes de sélection ;
+•	Documents exigés ;
+•	Formats des matricules ;
+•	Formats des codes d’accès ;
+•	Règles de validation.
+Espace personnel de la population
+•	Rubriques consultables ;
+•	Rubriques modifiables ;
+•	Modifications soumises à validation ;
+•	Autorisations d’impression et de téléchargement ;
+•	Gestion des abonnements ;
+•	Durée de validité des accès.
+Paramètres financiers
+•	Moyens de paiement ;
+•	Liens de paiement Wave ;
+•	Tarifs ;
+•	Abonnement mensuel de 1 100 F CFA ;
+•	Abonnement annuel de 10 500 F CFA ;
+•	Catégories de recettes et dépenses ;
+•	Numérotation des reçus.
+5. Corbeille
+Développer un module de corbeille centralisée permettant de conserver temporairement les données supprimées dans les différents modules de BOUAKRO DIGITAL.
+Mettre en place un système de suppression logique afin que les données supprimées ne soient pas immédiatement effacées de la base de données.
+Afficher pour chaque élément supprimé :
+•	Intitulé ;
+•	Identifiant ;
+•	Type de donnée ;
+•	Module d’origine ;
+•	Date et heure de suppression ;
+•	Utilisateur responsable ;
+•	Motif de suppression ;
+•	Durée de conservation restante.
+Permettre à l’administrateur de rechercher, filtrer, consulter, restaurer et supprimer définitivement les éléments autorisés.
+Prévoir la sélection multiple pour les restaurations et suppressions définitives.
+Avant toute suppression, afficher les relations et dépendances susceptibles d’être affectées.
+Lors d’une restauration, rétablir les relations d’origine lorsque cela est possible et vérifier l’absence de conflits ou de doublons.
+Permettre la configuration de la durée de conservation des éléments dans les paramètres généraux.
+Exiger une confirmation renforcée avant toute suppression définitive.
+Enregistrer toutes les opérations de suppression et de restauration dans le journal des opérations.
+Exclure de la suppression définitive ordinaire les écritures financières validées et les journaux d’audit soumis à des obligations de conservation.
+6. Journal des opérations
+Développer un module de journalisation et d’audit permettant d’assurer la traçabilité de toutes les opérations importantes effectuées sur BOUAKRO DIGITAL.
+Enregistrer automatiquement les opérations suivantes :
+•	Connexions et déconnexions ;
+•	Tentatives de connexion échouées ;
+•	Créations de comptes ;
+•	Créations de données ;
+•	Consultations sensibles ;
+•	Modifications ;
+•	Validations ;
+•	Rejets ;
+•	Suppressions ;
+•	Restaurations ;
+•	Suppressions définitives ;
+•	Paiements ;
+•	Opérations financières ;
+•	Modifications des paramètres ;
+•	Changements de rôles et autorisations ;
+•	Téléchargements et exportations sensibles ;
+•	Réinitialisations des accès.
+Chaque opération doit comprendre :
+•	Identifiant unique ;
+•	Date et heure ;
+•	Utilisateur responsable ;
+•	Rôle de l’utilisateur ;
+•	Module concerné ;
+•	Type d’opération ;
+•	Identifiant de la donnée concernée ;
+•	Description de l’action ;
+•	Ancienne valeur, lorsque cela est nécessaire ;
+•	Nouvelle valeur, lorsque cela est nécessaire ;
+•	Résultat de l’opération ;
+•	Informations techniques utiles à la sécurité.
+Permettre la recherche et le filtrage par utilisateur, module, période, action et résultat.
+Prévoir des alertes pour les opérations inhabituelles, tentatives de fraude et modifications sensibles.
+Permettre l’impression et l’exportation des rapports d’audit aux personnes autorisées.
+Ne jamais enregistrer les mots de passe, codes secrets, clés d’authentification ou autres secrets techniques dans les journaux.
+Le journal des opérations doit être protégé contre toute modification ou suppression non autorisée, y compris depuis l’interface ordinaire du Super Administrateur.
+

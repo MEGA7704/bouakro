@@ -255,3 +255,22 @@ Limites de cette version : livre familial simplifié (impression navigateur, pas
 - Histoire : l'article principal peut être modifié, retiré de la publication puis republié.
 - Cotisations : correction de titre, description, montant des futurs versements, objectif et échéance ; suppression seulement si aucun paiement. Les paiements en attente peuvent être corrigés (référence et observation) ou supprimés. Les paiements déjà traités restent immuables pour éviter de fausser les comptes et les abonnements ; une cotisation avec historique peut être clôturée, non effacée. Les rapports et le tableau de bord sont des vues calculées, pas des dossiers à effacer. Le journal des opérations reste protégé.
 - Les archives ordinaires sont réversibles. Aucun effacement de masse ni suppression irréversible des registres familiaux n'est exécuté. Les nouveaux paramètres utilisent les tables existantes (`bk_settings`, `bk_members`, `bk_member_details`, `bk_census`). Pas de migration supplémentaire si 0004 est appliquée.
+
+## V1.4.0 — Corrections du cahier des charges (16 décembre 2026)
+
+Cette mise à jour conserve le schéma D1, les bindings D1/KV/R2 et les anciennes données.
+**Aucune migration SQL supplémentaire** par rapport à la V1.3.16. Les informations de cette version sont enregistrées dans les tables existantes, notamment `bk_settings`. Si votre installation n'a pas encore les migrations des versions précédentes, suivez d'abord leurs instructions. Avant tout déploiement, effectuez une sauvegarde D1 et conservez l'ancienne publication Pages.
+
+- Tableau de bord : nouvelles cartes démographiques et graphiques professionnels/scolaires issus des membres recensés ; catégories d'âge sans recouvrement : 0–4, 5–17, 18–49, 50 et plus.
+- Population : sélection par défaut des membres issus d'un recensement validé ; filtre historique pour retrouver les anciennes fiches, photo, matricule, famille, quartier, résidence, dates, sexe, profession, statut ; recherche, tris, pages configurables et CSV.
+- Recensement : demande de complément avec motif administratif obligatoire ; suivi public limité au statut, sans données privées. Le traitement et la résolution des compléments restent administratifs.
+- Rectifications : modifications de données sensibles (GPS, santé, patrimoine, mariage, religion, etc.) autorisées par champ puis soumises à l'administrateur. L'administrateur consulte les demandes dans Pilotage > Rectifications. Les demandes en attente ne remplacent pas les valeurs enregistrées. Une demande sensible en attente par personne ; pas de modifications concurrentes de la même valeur lors de l'approbation.
+- Vue du village : nouvelle page publique, aperçu sur l'accueil, rubrique d'édition administrative ; agrégats réels et liens de localisation des dossiers GPS réservés à l'administrateur.
+- Registres : champs spécialisés, références internes uniques, pièces R2, statuts ou catégories adaptés selon le module.
+- Projets : marquer un dossier publié « Projet à voter » pour afficher Je vote. Connexion par matricule ou chef de famille et code, puis avis accord/regret par personne recensée, une seule fois. Le détail des événements et projets est accessible après identification ; l'accueil présente les publications. Aucun vote avant authentification.
+- Solidarité : demandes privées enregistrées dans le registre, depuis Assistance communautaire dans l'accueil après identification.
+- Trésorerie : journal distinct des anciens dossiers manuels. Recettes/dépenses contrôlées, référence unique, états en attente/confirmé/refusé, écritures inverses de correction, paiements Wave confirmés inclus automatiquement. Filtre caisse et période, solde calculé, export CSV et impression. Le journal n'est pas un relevé bancaire réel. Toute écriture historique manuelle doit être rapprochée avant reprise.
+- Rapports : sélection de registres, recherche et dates (selon la présence de dates dans le registre), impression navigateur/PDF et CSV compatible tableur. Limite de 10 000 lignes par rapport.
+- Journal d'audit : recherche par acteur, action et période, export administrateur.
+
+Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du cahier des charges est joint dans l'archive. Les tests locaux ne remplacent pas une recette sur une copie de votre base Cloudflare.
