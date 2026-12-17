@@ -226,7 +226,7 @@ function shell(s,title,body,path){
  const admin=s.role==='admin', base=admin?'/admin':'/population';
  const nav=admin?{ 'Pilotage':[['dashboard','Tableau de bord'],['recensements','Recensements'],['rectifications','Rectifications'],['population','Population'],['familles','Familles'],['genealogie','Généalogie']], 'Administration':[['vue-village','Vue du village'],...Object.entries(modules).map(([k,v])=>[k,v[0]])], 'Finances et archives':[['cotisations','Cotisations Wave'],['paiements','Paiements'],['rapports','Rapports'],['parametres','Paramètres'],['archives','Corbeille'],['audit','Journal des opérations']]}:{'Mon espace':[['dashboard','Tableau de bord'],['profil','Mon profil'],['mes-informations','Mes informations'],['descendants','Mes descendants et conjoints'],['propositions','Propositions familiales'],['abonnement','Mon abonnement'],['cotisations','Cotisations Wave'],['paiements','Mes paiements'],['demandes','Mes demandes'],['assistance','Assistance communautaire'],['evenements','Événements'],['projets','Projets'],['courriers','Communiqués']]};
  const menu=link('/','Accueil',path==='/'?'active':'')+Object.entries(nav).map(([g,items])=>'<h4>'+esc(g)+'</h4>'+items.map(([k,v])=>link(base+'/'+k,v,path.startsWith(base+'/'+k)?'active':'')).join('')).join('');
- return page(title,'<div class="shell"><aside>'+brand+menu+'</aside><div><header class="top"><button class="menu-toggle secondary" data-menu aria-label="Afficher ou masquer le menu" aria-expanded="true">☰</button>'+brand+'<div class="actions"><span class="muted">'+(admin?'Super Administrateur':esc(s.name))+'</span>'+link('/','Accueil','btn secondary')+form(s,'/logout','','Se déconnecter')+'</div></header><main class="main">'+body+'</main>'+(path==='/'?institutionalFooter:'<footer class="foot">BOUAKRO DIGITAL · Commune de Diabo · Espace '+(admin?'administratif':'privé')+'</footer>')+'</div></div>'+(!admin?'<div class="watermark" aria-hidden="true">'+esc(ref(s.member_id)+' • '+new Date().toISOString().slice(0,16))+'</div>':''),admin?'admin':'population');
+ return page(title,'<div class="shell"><aside>'+brand+menu+'</aside><div><header class="top"><button class="menu-toggle secondary" data-menu aria-label="Afficher ou masquer le menu" aria-expanded="true">☰</button>'+brand+'<div class="actions"><span class="muted">'+(admin?'Super Administrateur':esc(s.name))+'</span>'+link('/','Accueil','btn secondary')+form(s,'/logout','','Se déconnecter')+'</div></header><main class="main'+((path==='/'||path==='/population/dashboard')?' portal-main':'')+'">'+body+'</main>'+(path==='/'?institutionalFooter:'<footer class="foot">BOUAKRO DIGITAL · Commune de Diabo · Espace '+(admin?'administratif':'privé')+'</footer>')+'</div></div>'+(!admin?'<div class="watermark" aria-hidden="true">'+esc(ref(s.member_id)+' • '+new Date().toISOString().slice(0,16))+'</div>':''),admin?'admin':'population');
 }
 // V1.3.15 : remplacement intégral demandé par le responsable du site.
  // Clé distincte : la version précédente demeure conservée dans D1 et
@@ -285,22 +285,54 @@ J’invite chacun, où qu’il se trouve, à prendre une part active à la vie d
 
 Ensemble, dans l’unité et le dialogue, construisons un avenir digne et prospère pour Bouakro et Diabo.`;
 function chiefMessageContent(message='',isAdmin=false){
- const published=Boolean(message);
  const text=message||chiefMessageDefault;
  const paragraphs=text.split(/\r?\n[\t ]*\r?\n/).filter(x=>x.trim()).map(x=>'<p>'+esc(x.trim()).replace(/\r?\n/g,'<br>')+'</p>').join('');
- return '<div class="chief-message-body"><h2 id="chief-message-title">Mot du chef du village</h2><div class="chief-message-rule" aria-hidden="true"></div>'+(!published?'<p class="chief-message-review">Proposition de message, à valider par la chefferie.</p>':'')+'<div class="chief-message-text">'+paragraphs+'</div>'+(isAdmin?'<div class="actions">'+btn('/admin/parametres/mot-chef','Modifier le mot du chef')+'</div>':'')+'</div>';
+ return '<div class="chief-message-body"><h2 id="chief-message-title">Mot du chef du village</h2><div class="chief-message-rule" aria-hidden="true"></div>'+'<div class="chief-message-text">'+paragraphs+'</div>'+(isAdmin?'<div class="actions">'+btn('/admin/parametres/mot-chef','Modifier le mot du chef')+'</div>':'')+'</div>';
 }
 function chiefMessageSection(message='',isAdmin=false){
  return '<section class="chief-message-section" aria-labelledby="chief-message-title"><div class="chief-message-portrait"><img src="/chef-tenue-traditionnelle.jpg" alt="KOUAKOU AMANI DENIS, chef du village de Bouakro" width="570" height="867" loading="lazy"><div class="chief-message-caption"><strong>KOUAKOU AMANI DENIS</strong><span>Chef du village de Bouakro</span></div></div>'+chiefMessageContent(message,isAdmin)+'</section>';
 }
 function institutionalHero(description,chiefMessage='',isAdmin=false){
- return '<div class="landing landing-institutional"><section class="hero" aria-labelledby="welcome-title"><div class="hero-content"><p class="eyebrow">PORTAIL INSTITUTIONNEL DU VILLAGE DE BOUAKRO</p><span class="hero-rule"></span><h1 id="welcome-title">Bienvenue à <strong>Bouakro.</strong></h1><p class="hero-tagline">Notre village, notre histoire, notre avenir.</p><p class="hero-description">'+esc(description)+'</p><p class="hero-access-note">Le recensement est accessible sans compte.</p></div><figure class="chief-portrait"><div class="chief-image"><picture><source media="(max-width: 620px)" srcset="/chef-tenue-traditionnelle.jpg"><img src="/chef-bouakro.jpg" alt="Portrait officiel de KOUAKOU AMANI DENIS, chef du village de Bouakro" width="626" height="748"></picture></div><figcaption><strong>KOUAKOU AMANI DENIS</strong><span>Chef du village de Bouakro</span></figcaption></figure><section class="hero-chief-message" aria-labelledby="chief-message-title">'+chiefMessageContent(chiefMessage,isAdmin)+'</section></section></div>';
+ return '<div class="landing landing-institutional"><section class="hero" aria-labelledby="welcome-title"><div class="hero-content"><p class="eyebrow">PORTAIL INSTITUTIONNEL DU VILLAGE DE BOUAKRO</p><span class="hero-rule"></span><h1 id="welcome-title">Bienvenue à <strong>Bouakro.</strong></h1><p class="hero-tagline">Notre village, notre histoire, notre avenir.</p></div><figure class="chief-portrait"><div class="chief-image"><picture><source media="(max-width: 620px)" srcset="/chef-tenue-traditionnelle.jpg"><img src="/chef-bouakro.jpg" alt="Portrait officiel de KOUAKOU AMANI DENIS, chef du village de Bouakro" width="626" height="748"></picture></div><figcaption><strong>KOUAKOU AMANI DENIS</strong><span>Chef du village de Bouakro</span></figcaption></figure><section class="hero-chief-message" aria-labelledby="chief-message-title">'+chiefMessageContent(chiefMessage,isAdmin)+'</section></section></div>';
 }
 const institutionalFooter='<footer class="home-footer"><div class="footer-identity">'+brand+'</div><div class="footer-location"><p>Portail du village de Bouakro</p><p>Commune de Diabo, Côte d’Ivoire</p></div><small>© BOUAKRO DIGITAL</small></footer>';
+function serviceTiles(items){
+ return '<div class="services-grid portal-service-grid">'+items.map(([href,label,description])=>'<a class="service-card portal-service-card" href="'+esc(href)+'"><h3>'+esc(label)+'</h3><p>'+esc(description)+'</p><span class="service-link">Consulter <span aria-hidden="true">→</span></span></a>').join('')+'</div>';
+}
 function connectedHome(session,description,chiefMessage=''){
  const base='/'+session.role, admin=session.role==='admin';
- const shortcuts=[['/vue-village','Vue du village'],['/histoire','Histoire et traditions'],[admin?'/admin/evenements':'/population/evenements','Événements'],[admin?'/admin/projets':'/population/projets','Projets de développement'],[admin?'/admin/courriers':'/population/courriers','Communiqués'],['/recensement','Recensement'],[admin?'/admin/solidarite':'/population/assistance','Solidarité et assistance']];
- return shell(session,'Accueil','<div class="connected-institutional">'+institutionalHero(description,chiefMessage,admin)+'</div><section class="connected-home-services"><div class="actions">'+btn(base+'/dashboard','Tableau de bord')+'</div><h2>Services et informations du village</h2><div class="services-grid">'+shortcuts.map(([href,label])=>'<a class="service-card" href="'+esc(href)+'"><h3>'+esc(label)+'</h3><span class="service-link">Consulter →</span></a>').join('')+'</div></section>','/');
+ const shortcuts=[
+ ['/vue-village','Vue du village','Consulter les informations générales sur le village.'],
+ ['/histoire','Histoire et traditions','Découvrir notre patrimoine, notre mémoire et nos traditions.'],
+ [admin?'/admin/evenements':'/population/evenements','Événements','Retrouver les activités et les rencontres communautaires.'],
+ [admin?'/admin/projets':'/population/projets','Projets de développement','Suivre les initiatives et les projets du village.'],
+ [admin?'/admin/courriers':'/population/courriers','Communiqués','Consulter les communications de la chefferie.'],
+ ['/recensement','Recensement','Accéder au formulaire de recensement et au suivi des dossiers.'],
+ [admin?'/admin/solidarite':'/population/assistance','Solidarité et assistance','Accéder aux services d’assistance communautaire.']
+ ];
+ const identity=admin?'Super Administrateur':esc(session.name||'Membre');
+ return shell(session,'Accueil','<div class="connected-institutional">'+institutionalHero(description,chiefMessage,admin)+'</div><section class="connected-home-services" aria-labelledby="connected-services-title"><div class="portal-section-heading"><div><p class="portal-kicker">Espace '+(admin?'administratif':'membre')+'</p><h2 id="connected-services-title">Bienvenue, '+identity+'</h2></div>'+btn(base+'/dashboard','Mon tableau de bord')+'</div><h3 class="portal-group-title">Services et informations du village</h3>'+serviceTiles(shortcuts)+'</section>','/');
+}
+function populationDashboard(s){
+ const subscribed=active(s);
+ const identity='<div class="member-dashboard-identity"><p class="portal-kicker">Espace personnel</p><h1>Bienvenue, '+esc(s.name||'Membre')+'</h1><p class="member-dashboard-ref">Matricule : <strong>'+esc(ref(s.member_id))+'</strong></p>'+btn('/population/profil','Consulter ma fiche')+'</div>';
+ const subscription='<section class="member-subscription"><h2>Votre abonnement</h2><span class="subscription-status '+(subscribed?'is-active':'is-inactive')+'">'+(subscribed?'Abonnement actif':'Aucun abonnement actif')+'</span>'+(subscribed?'<p>Valable jusqu’au <strong>'+esc(s.expiry)+'</strong></p>':'<p>Consultez les offres pour accéder aux fonctionnalités réservées aux abonnés.</p>')+btn('/population/abonnement','Gérer mon abonnement')+'</section>';
+ const personal=[
+ ['/population/profil','Ma fiche individuelle','Consulter votre identité et votre fiche au registre villageois.'],
+ ['/population/mes-informations','Mes informations','Consulter ou actualiser les informations autorisées.'],
+ ['/population/descendants','Ma famille','Consulter les descendants et les liens familiaux autorisés.'],
+ ['/population/propositions','Propositions familiales','Soumettre et suivre vos propositions concernant la famille.']
+ ];
+ const services=[
+ ['/population/cotisations','Participer aux activités','Consulter les cotisations communautaires.'],
+ ['/population/paiements','Mes paiements','Retrouver vos paiements et leur statut.'],
+ ['/population/demandes','Mes demandes','Consulter et suivre vos démarches administratives.'],
+ ['/population/assistance','Assistance communautaire','Accéder aux demandes d’assistance.'],
+ ['/population/evenements','Événements','Retrouver les activités du village.'],
+ ['/population/projets','Projets de développement','Consulter les projets et les consultations ouvertes.'],
+ ['/population/courriers','Communiqués','Consulter les publications de la chefferie.']
+ ];
+ return '<div class="member-dashboard"><header class="member-dashboard-header">'+identity+subscription+'</header><section class="portal-dashboard-section" aria-labelledby="member-personal-title"><h2 id="member-personal-title">Mon dossier et ma famille</h2>'+serviceTiles(personal)+'</section><section class="portal-dashboard-section" aria-labelledby="member-services-title"><h2 id="member-services-title">Services et vie communautaire</h2>'+serviceTiles(services)+'</section></div>';
 }
 const safeReturn=v=>/^\/population\/(?:projets\/[0-9]+|evenements\/[0-9]+|assistance)$/.test(v||'')?v:'';
 function loginPanel(admin,loginCsrf,mfaEnabled,enteredIdentifier='',returnTo=''){
@@ -1077,7 +1109,7 @@ export default {async fetch(req,env){
    const due=await one("SELECT coalesce(sum(max(0,c.target-coalesce((SELECT sum(p.amount) FROM bk_payments p WHERE p.campaign_id=c.id AND p.status='confirmed'),0))),0) n FROM bk_campaigns c WHERE c.open=1");
    return render('Tableau de bord',head('Tableau de bord',btn('/admin/population/nouveau','+ Recenser une personne'))+notice+'<div class="cards">'+tiles+extraTiles+'</div><div class="grid">'+finances+card('<h3>Objectifs de collecte restant à atteindre</h3><div class="price">'+cash(due.n)+'</div>'+btn('/admin/cotisations','Voir les cotisations'))+'</div><div class="grid">'+chart('Profession (recensés validés)',distributions)+chart('Niveau d’études (recensés validés)',school)+'</div>'+card('<h2>Accès rapides</h2><div class="actions">'+btn('/admin/recensements','Recensements à contrôler')+btn('/admin/familles','Familles')+btn('/admin/population','Population')+btn('/admin/cotisations','Cotisations Wave')+btn('/admin/paiements','Paiements')+'</div>'));
   }
-  return render('Mon espace',head('Bienvenue, '+s.name)+card('<h2>Votre abonnement</h2><p>'+ (active(s)?'Actif jusqu’au '+esc(s.expiry):'Aucun abonnement actif')+'</p>'+btn('/population/abonnement','Gérer mon abonnement'))+'<div class="grid">'+[['profil','Ma fiche'],['mes-informations','Mes informations'],['descendants','Ma famille'],['cotisations','Participer aux activités'],['demandes','Mes demandes']].map(([k,v])=>card('<h3>'+esc(v)+'</h3>'+btn(base+'/'+k,'Consulter'))).join('')+'</div>');
+  return render('Mon espace',populationDashboard(s));
  }
  // Registre familial étendu. Toutes les requêtes de gestion sont réservées au superadministrateur.
  if(admin&&mod==='familles'&&id&&sub==='archive'){
@@ -1729,7 +1761,7 @@ export default {async fetch(req,env){
    await audit(s,'Publication du mot du chef','Accueil public');
    return go(path+'?saved=1');
   }
-  return render('Mot du chef du village',head('Mot du chef du village',btn('/admin/parametres','Paramètres')+btn('/','Voir l’accueil'))+(u.searchParams.get('saved')?'<div class="record-success">Le message a été publié sur l’accueil.</div>':'')+card('<p>Rédigez ou adaptez le message. Seul un texte approuvé par le chef du village doit être publié en son nom.</p>'+form(s,path,'<label>Texte du message<textarea name="chief_message" rows="14" maxlength="12000" required>'+esc(saved||chiefMessageDefault)+'</textarea></label><label><input class="check" type="checkbox" name="confirmed" value="1" required> Je confirme que le texte a été approuvé par le chef du village.</label>','Publier le mot du chef'))+chiefMessageSection(saved));
+  return render('Mot du chef du village',head('Mot du chef du village',btn('/admin/parametres','Paramètres')+btn('/','Voir l’accueil'))+(u.searchParams.get('saved')?'<div class="record-success">Le message a été publié sur l’accueil.</div>':'')+card('<p>Rédigez ou adaptez le message. Seul un texte approuvé par le chef du village doit être publié en son nom.</p><p><strong>Statut : </strong>'+(saved?'Message enregistré avec confirmation':'Texte initial — confirmation requise')+'</p>'+form(s,path,'<label>Texte du message<textarea name="chief_message" rows="14" maxlength="12000" required>'+esc(saved||chiefMessageDefault)+'</textarea></label><label><input class="check" type="checkbox" name="confirmed" value="1" required> Je confirme que le texte a été approuvé par le chef du village.</label>','Publier le mot du chef'))+chiefMessageSection(saved));
  }
  if(admin&&mod==='parametres'){
   if(f){assert(env.city_kv,'KV non configuré',503);await env.city_kv.put('bk:public:description',pick(f,'description'));await audit(s,'Paramètres publics','Description');return go(path)}

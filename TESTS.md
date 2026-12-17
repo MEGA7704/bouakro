@@ -120,3 +120,6 @@ Test dédié au mot du chef : visibilité publique et connectée, accès adminis
 
 ## V1.4.4
 27 tests réussis avec Node.js 24. La nouvelle régression vérifie les trois zones de la bannière, l'absence des anciennes sections, la navigation, le lien WhatsApp, le sceau dans l'en-tête d'impression et les assets Cloudflare. Les tests d'accès, de publication, de recensement, de rapports et de sécurité précédents sont conservés. Vérification graphique et de l'impression réelle à réaliser après déploiement.
+
+## V1.4.5
+28 tests réussis. Contrôles ajoutés : absence des trois mentions sur l'accueil, structure des colonnes, emplacement du footer après le contenu, accès aux services et présentation du tableau de bord Population. Aucun changement de la sécurité ou des données. Vérification du rendu à effectuer sur le site déployé.

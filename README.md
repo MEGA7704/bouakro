@@ -307,3 +307,11 @@ Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du 
 - Le texte fourni est la proposition initiale à valider via **Paramètres > Mot du chef du village**. La description publique et le message déjà personnalisés dans KV/D1 restent prioritaires afin de ne pas écraser les données existantes. Pour publier la nouvelle rédaction si un message antérieur est déjà approuvé, la saisir dans ce panneau, confirmer l'approbation de la chefferie et publier.
 - Aucune migration SQL ni modification des bindings D1, KV et R2. Remplacer le code de la version précédente et redéployer le projet Cloudflare Pages sans réinitialiser les bases.
 - 27 tests automatisés réussis. Le rendu visuel sur ordinateur et mobile reste à vérifier après déploiement : le binaire Chromium n'est pas disponible dans l'environnement de test.
+
+## V1.4.5 — Accueil pleine page et présentation des espaces membres
+- Les trois mentions supprimées ne sont plus affichées dans la bannière. Les textes personnalisés éventuellement stockés dans KV restent conservés ; la description n'est plus affichée à cet emplacement.
+- Le message fourni reste visible sur l'accueil sans la mention de proposition. La confirmation et le statut de validation restent dans Paramètres > Mot du chef du village ; le texte approuvé enregistré est toujours prioritaire.
+- La bannière est étendue à la largeur de la page et à sa hauteur utile, avec cadres discrets, alignements centrés et texte justifié. Les colonnes se réorganisent sur petits écrans ; le pied de page reste naturellement à la fin du contenu, au bas de la fenêtre lorsqu'il est court.
+- Accueil connecté et tableau de bord Population : identité, matricule, abonnement et accès aux services regroupés dans des cartes alignées, avec descriptions. Tous les liens restent soumis aux permissions et restrictions existantes.
+- Aucune migration SQL. Les ressources d'origine, dont le sceau et les photos, et les bindings D1/KV/R2 sont conservés.
+- 28 tests automatisés réussis. Vérification graphique réelle à réaliser après déploiement (navigateur local indisponible).

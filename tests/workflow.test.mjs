@@ -729,7 +729,7 @@ test('V1.4.2 : accueil épuré, dialogue de connexion, onglets et réouverture s
 test('V1.4.3 : mot du chef visible, publication administrative et texte sécurisé',async()=>{
  db.exec('DELETE FROM bk_rate');
  const first=await req('/');assert.equal(first.status,200);const initial=await first.text();
- assert.match(initial,/Mot du chef du village/);assert.match(initial,/Proposition de message, à valider par la chefferie/);assert.match(initial,/chef-tenue-traditionnelle\.jpg/);
+ assert.match(initial,/Mot du chef du village/);assert.doesNotMatch(initial,/Proposition de message, à valider par la chefferie/);assert.match(initial,/Chères filles, chers fils de Bouakro/);assert.match(initial,/chef-tenue-traditionnelle\.jpg/);
  assert.equal((await req('/admin/parametres/mot-chef')).status,401);
  const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD})),a=await csrf('/admin/dashboard',admin);
  const panel=await req('/admin/parametres',admin);assert.match(await panel.text(),/href="\/admin\/parametres\/mot-chef"/);
@@ -758,4 +758,17 @@ test('V1.4.4 : bannière trois colonnes, logo, accès préservés et impressions
  const census=await (await req('/recensement')).text();assert.match(census,/class="print-letterhead"/);
  const rules=JSON.parse(fs.readFileSync(new URL('../public/_routes.json',import.meta.url),'utf8'));assert.ok(rules.exclude.includes('/logo-bouakro.png'));
  assert.ok(fs.statSync(new URL('../public/logo-bouakro.png',import.meta.url)).size>0);
+});
+
+
+test('V1.4.5 : accueil épuré et services des membres',async()=>{
+ db.exec('DELETE FROM bk_rate');
+ const guest=await (await req('/')).text();
+ assert.doesNotMatch(guest,/BOUAKRO, une communauté unie|Le recensement est accessible sans compte|Proposition de message, à valider par la chefferie|hero-description|hero-access-note/);
+ assert.match(guest,/Mot du chef du village/);
+ assert.match(guest,/class="hero-content"/);assert.match(guest,/class="chief-portrait"/);assert.match(guest,/class="hero-chief-message"/);
+ assert.ok(guest.indexOf('</main>')<guest.indexOf('<footer class="home-footer">'));
+ const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
+ const connected=await (await req('/',admin)).text();
+ assert.match(connected,/portal-service-grid/);assert.match(connected,/Mon tableau de bord/);assert.doesNotMatch(connected,/hero-description|hero-access-note|chief-message-review/);
 });
