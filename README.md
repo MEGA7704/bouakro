@@ -335,3 +335,10 @@ Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du 
 - Retour aux dimensions typographiques de la V1.4.6 pour les titres, le slogan, le mot du chef, les informations et les boutons de l’en-tête. Logo et pied de page compactés pour conserver les proportions.
 - Le bouton WhatsApp est de nouveau indépendant du pied de page et ancré en bas à droite de l’écran. Le numéro et le lien restent identiques.
 - Aucun changement D1/KV/R2, aucune migration. Déployer le dossier public sur le projet existant.
+
+## V1.4.9 — Accès publics à l’histoire et aux nouvelles
+- Bouton doré « Histoire de Diabo », centré sous le slogan de la colonne gauche, vers /histoire.
+- Bouton doré « Nouvelles du village », centré sous le mot du chef dans la colonne droite, vers /evenements.
+- Les deux raccourcis sont réservés à l’accueil des visiteurs non connectés ; les espaces connectés et leurs accès existants sont conservés.
+- Les pages de consultation publique restent accessibles sans compte. Les règles relatives aux publications privées et à la consultation des détails sont inchangées.
+- Aucune migration SQL ni modification des bindings. Déployer le dossier public sur le projet Cloudflare Pages existant.

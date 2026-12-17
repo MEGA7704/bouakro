@@ -132,3 +132,6 @@ Test dédié au mot du chef : visibilité publique et connectée, accès adminis
 
 ## V1.4.8
 30 tests automatisés réussis. Vérification du bouton WhatsApp unique après le footer, de sa position fixe en CSS, des dimensions compactes et de la conservation de la grille, du portrait, du logo et des accès. Syntaxe JavaScript vérifiée. Rendu visuel à contrôler sur le site après déploiement.
+
+## V1.4.9
+31 tests automatisés réussis sous Node.js 24 : vérification des deux boutons et de leurs positions dans le HTML, de l’absence des raccourcis dans les accueils connectés, du statut HTTP 200 des deux pages publiques sans connexion et de la protection des événements privés. Vérification visuelle réelle à effectuer après déploiement.

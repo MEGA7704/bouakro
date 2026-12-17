@@ -1045,3 +1045,40 @@ aside .brand-seal,.home-footer .brand-seal{padding:4px;background:#fff}
     .home .whatsapp-float{right:12px;bottom:12px;padding:10px 13px}
   }
 }
+
+/* V1.4.9 — Accès publics à l’histoire et aux nouvelles du village. */
+.home .landing-institutional .public-home-shortcut {
+  display:flex;
+  justify-content:center;
+  width:100%;
+  margin:20px auto 0;
+}
+.home .landing-institutional .public-home-link {
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  width:min(100%,300px);
+  min-height:42px;
+  padding:9px 16px;
+  color:#123a2b;
+  background:#edcf93;
+  border:1px solid #e2be75;
+  border-radius:7px;
+  font-size:14px;
+  font-weight:700;
+  text-align:center;
+  text-decoration:none;
+  line-height:1.4;
+}
+.home .landing-institutional .public-home-link:hover {
+  color:#123a2b;
+  background:#f6e1b3;
+}
+.home .landing-institutional .public-home-link:focus-visible {
+  outline:2px solid #fff8e3;
+  outline-offset:3px;
+}
+@media(max-width:620px) {
+  .home .landing-institutional .public-home-shortcut {margin-top:17px}
+  .home .landing-institutional .public-home-link {font-size:13px}
+}

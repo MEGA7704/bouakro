@@ -675,7 +675,7 @@ test('V1.4.0 : journal financier, contrôle, référence unique, annulation non 
 test('V1.4.1 : accueil invité et connecté, menu adapté au rôle, retour du recensement et déconnexion explicite',async()=>{
  db.exec('DELETE FROM bk_rate');
  const visitor=await req('/');assert.equal(visitor.status,200);
- const guest=await visitor.text();assert.match(guest,/href="\/recensement"[^>]*>Recensement</);assert.match(guest,/action="\/login"/);assert.doesNotMatch(guest,/href="\/(vue-village|histoire|evenements|projets|courriers|assistance)(?:\/[^"]*)?"/);assert.doesNotMatch(guest,/action="\/logout"|<aside>/);
+ const guest=await visitor.text();assert.match(guest,/href="\/recensement"[^>]*>Recensement</);assert.match(guest,/action="\/login"/);assert.doesNotMatch(guest,/href="\/(vue-village|projets|courriers|assistance)(?:\/[^"]*)?"/);assert.doesNotMatch(guest,/action="\/logout"|<aside>/);
  const census=await req('/recensement');assert.equal(census.status,200);assert.match(await census.text(),/href="\/">Accueil</);
  const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD})),a=await csrf('/admin/dashboard',admin);
  const adminHome=await req('/',admin);assert.equal(adminHome.status,200);assert.equal(adminHome.headers.get('set-cookie'),null);
@@ -689,7 +689,7 @@ test('V1.4.1 : accueil invité et connecté, menu adapté au rôle, retour du re
  const member=db.prepare('SELECT id FROM bk_members WHERE family_id=?').get(fam);
  const pop=ck(await req('/login','',{mode:'population',head:refForTest(member.id),code})),p=await csrf('/population/dashboard',pop);
  const home=await req('/',pop);assert.equal(home.status,200);assert.equal(home.headers.get('set-cookie'),null);
- const ph=await home.text();assert.match(ph,/href="\/population\/dashboard"/);assert.match(ph,/href="\/population\/mes-informations"/);assert.match(ph,/href="\/population\/assistance"/);assert.match(ph,/href="\/histoire"/);assert.match(ph,/action="\/logout"/);assert.doesNotMatch(ph,/href="\/admin\/|action="\/login"/);
+ const ph=await home.text();assert.match(ph,/href="\/population\/dashboard"/);assert.match(ph,/href="\/population\/mes-informations"/);assert.match(ph,/href="\/population\/assistance"/);assert.match(ph,/href="\/histoire"/);assert.match(ph,/action="\/logout"/);assert.doesNotMatch(ph,/href="\/admin\/|action="\/login"/);assert.doesNotMatch(ph,/class="btn public-home-link"/);
  assert.match(await (await req('/population/dashboard',pop)).text(),/href="\/">Accueil</);
  const privateCensus=await req('/recensement',pop);assert.equal(privateCensus.status,200);assert.match(await privateCensus.text(),/href="\/">Accueil</);
  assert.match(await (await req('/histoire',pop)).text(),/action="\/logout"/);
@@ -788,7 +788,7 @@ test('V1.4.6 : portrait transparent unique et colonnes non encadrées',async()=>
 
 test('V1.4.8 : maquette institutionnelle compacte, assets originaux et WhatsApp flottant',async()=>{
  const markup=await (await req('/')).text();
- assert.match(markup,/href="\/style\.css\?v=1\.4\.8"/);
+ assert.match(markup,/href="\/style\.css\?v=1\.4\.9"/);
  assert.match(markup,/<\/footer><a class="whatsapp-float no-print" href="https:\/\/wa\.me\/2250777041790"/);
  assert.equal((markup.match(/href="https:\/\/wa\.me\/2250777041790"/g)||[]).length,1);
  assert.match(markup,/src="\/logo-bouakro\.png"/);
@@ -803,4 +803,23 @@ test('V1.4.8 : maquette institutionnelle compacte, assets originaux et WhatsApp 
  assert.match(css,/\.home \.whatsapp-float \{position:fixed;right:18px;bottom:18px/);
  assert.match(css,/font-size:clamp\(25px,2\.4vw,38px\)/);
  assert.match(css,/font-size:clamp\(38px,4\.5vw,78px\)/);
+});
+
+test('V1.4.9 : histoire et nouvelles sur l’accueil public uniquement, accès sans connexion',async()=>{
+ db.exec('DELETE FROM bk_rate');
+ const guest=await req('/');assert.equal(guest.status,200);
+ const markup=await guest.text();
+ assert.match(markup,/<p class="hero-tagline">Notre village, notre histoire, notre avenir\.<\/p><div class="public-home-shortcut"><a class="btn public-home-link" href="\/histoire">Histoire de Diabo<\/a><\/div>/);
+ assert.match(markup,/<section class="hero-chief-message"[\s\S]*<div class="chief-message-text">[\s\S]*<div class="public-home-shortcut"><a class="btn public-home-link" href="\/evenements">Nouvelles du village<\/a><\/div><\/section>/);
+ assert.equal((markup.match(/class="btn public-home-link"/g)||[]).length,2);
+ for(const path of ['/histoire','/evenements']){
+   const response=await req(path);assert.equal(response.status,200);assert.equal(response.headers.get('location'),null);
+ }
+ const pub=db.prepare("INSERT INTO bk_records(module,title,description,public) VALUES('evenements','EVENEMENT PUBLIC V149','Annonce publique',1)").run().lastInsertRowid;
+ const priv=db.prepare("INSERT INTO bk_records(module,title,description,public) VALUES('evenements','EVENEMENT PRIVE V149','Ne pas publier',0)").run().lastInsertRowid;
+ try{
+   const news=await (await req('/evenements')).text();assert.match(news,/EVENEMENT PUBLIC V149/);assert.doesNotMatch(news,/EVENEMENT PRIVE V149/);
+ }finally{db.prepare('DELETE FROM bk_records WHERE id IN (?,?)').run(pub,priv)}
+ const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
+ assert.doesNotMatch(await (await req('/',admin)).text(),/class="btn public-home-link"/);
 });
