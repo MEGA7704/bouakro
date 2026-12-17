@@ -27,7 +27,7 @@ const createCensused=async(admin,csrfToken,name,familyId)=>{
 };
 
 test('Parcours de bout en bout : comptes, membres, relations, abonnements et cotisations',async()=>{
- const home=await req('/');assert.equal(home.status,200);const homeHtml=await home.text();assert.match(homeHtml,/Nom et prénoms du chef de famille/);assert.match(homeHtml,/chef-bouakro\.jpg/);assert.match(homeHtml,/chef-tenue-traditionnelle\.jpg/);assert.match(homeHtml,/KOUAKOU AMANI DENIS/);assert.match(await (await req('/?connexion=admin')).text(),/Adresse électronique/);
+ const home=await req('/');assert.equal(home.status,200);const homeHtml=await home.text();assert.match(homeHtml,/Nom et prénoms du chef de famille/);assert.match(homeHtml,/chef-bouakro-transparent\.png/);assert.match(homeHtml,/KOUAKOU AMANI DENIS/);assert.match(await (await req('/?connexion=admin')).text(),/Adresse électronique/);
  assert.equal((await req('/admin/dashboard')).status,401);
  const adminCredentials={mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD};
  assert.equal((await req('/login','',{...adminCredentials,login_csrf:''},null)).status,403);
@@ -729,7 +729,7 @@ test('V1.4.2 : accueil épuré, dialogue de connexion, onglets et réouverture s
 test('V1.4.3 : mot du chef visible, publication administrative et texte sécurisé',async()=>{
  db.exec('DELETE FROM bk_rate');
  const first=await req('/');assert.equal(first.status,200);const initial=await first.text();
- assert.match(initial,/Mot du chef du village/);assert.doesNotMatch(initial,/Proposition de message, à valider par la chefferie/);assert.match(initial,/Chères filles, chers fils de Bouakro/);assert.match(initial,/chef-tenue-traditionnelle\.jpg/);
+ assert.match(initial,/Mot du chef du village/);assert.doesNotMatch(initial,/Proposition de message, à valider par la chefferie/);assert.match(initial,/Chères filles, chers fils de Bouakro/);assert.match(initial,/chef-bouakro-transparent\.png/);
  assert.equal((await req('/admin/parametres/mot-chef')).status,401);
  const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD})),a=await csrf('/admin/dashboard',admin);
  const panel=await req('/admin/parametres',admin);assert.match(await panel.text(),/href="\/admin\/parametres\/mot-chef"/);
@@ -771,4 +771,17 @@ test('V1.4.5 : accueil épuré et services des membres',async()=>{
  const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
  const connected=await (await req('/',admin)).text();
  assert.match(connected,/portal-service-grid/);assert.match(connected,/Mon tableau de bord/);assert.doesNotMatch(connected,/hero-description|hero-access-note|chief-message-review/);
+});
+
+test('V1.4.6 : portrait transparent unique et colonnes non encadrées',async()=>{
+ db.exec('DELETE FROM bk_rate');
+ const markup=await (await req('/')).text();
+ assert.match(markup,/<img src="\/chef-bouakro-transparent\.png"[^>]*alt="Portrait officiel/);
+ assert.doesNotMatch(markup,/srcset="\/chef-tenue-traditionnelle\.jpg"/);
+ const rules=JSON.parse(fs.readFileSync(new URL('../public/_routes.json',import.meta.url),'utf8'));
+ assert.ok(rules.exclude.includes('/chef-bouakro-transparent.png'));
+ const png=fs.readFileSync(new URL('../public/chef-bouakro-transparent.png',import.meta.url));
+ assert.equal(png.subarray(1,4).toString(),'PNG');assert.equal(png[25],6);
+ const css=fs.readFileSync(new URL('../public/style.css',import.meta.url),'utf8');
+ assert.match(css,/V1.4.6[\s\S]*border:0;[\s\S]*background:transparent/);
 });

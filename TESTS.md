@@ -123,3 +123,6 @@ Test dédié au mot du chef : visibilité publique et connectée, accès adminis
 
 ## V1.4.5
 28 tests réussis. Contrôles ajoutés : absence des trois mentions sur l'accueil, structure des colonnes, emplacement du footer après le contenu, accès aux services et présentation du tableau de bord Population. Aucun changement de la sécurité ou des données. Vérification du rendu à effectuer sur le site déployé.
+
+## V1.4.6
+29 tests réussis, dont vérification du portrait unique PNG RGBA, de sa route statique, et des styles des colonnes ouvertes. Le canal alpha contient des pixels entièrement transparents et opaques. Contrôle graphique final à faire après déploiement.

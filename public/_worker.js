@@ -293,7 +293,7 @@ function chiefMessageSection(message='',isAdmin=false){
  return '<section class="chief-message-section" aria-labelledby="chief-message-title"><div class="chief-message-portrait"><img src="/chef-tenue-traditionnelle.jpg" alt="KOUAKOU AMANI DENIS, chef du village de Bouakro" width="570" height="867" loading="lazy"><div class="chief-message-caption"><strong>KOUAKOU AMANI DENIS</strong><span>Chef du village de Bouakro</span></div></div>'+chiefMessageContent(message,isAdmin)+'</section>';
 }
 function institutionalHero(description,chiefMessage='',isAdmin=false){
- return '<div class="landing landing-institutional"><section class="hero" aria-labelledby="welcome-title"><div class="hero-content"><p class="eyebrow">PORTAIL INSTITUTIONNEL DU VILLAGE DE BOUAKRO</p><span class="hero-rule"></span><h1 id="welcome-title">Bienvenue à <strong>Bouakro.</strong></h1><p class="hero-tagline">Notre village, notre histoire, notre avenir.</p></div><figure class="chief-portrait"><div class="chief-image"><picture><source media="(max-width: 620px)" srcset="/chef-tenue-traditionnelle.jpg"><img src="/chef-bouakro.jpg" alt="Portrait officiel de KOUAKOU AMANI DENIS, chef du village de Bouakro" width="626" height="748"></picture></div><figcaption><strong>KOUAKOU AMANI DENIS</strong><span>Chef du village de Bouakro</span></figcaption></figure><section class="hero-chief-message" aria-labelledby="chief-message-title">'+chiefMessageContent(chiefMessage,isAdmin)+'</section></section></div>';
+ return '<div class="landing landing-institutional"><section class="hero" aria-labelledby="welcome-title"><div class="hero-content"><p class="eyebrow">PORTAIL INSTITUTIONNEL DU VILLAGE DE BOUAKRO</p><span class="hero-rule"></span><h1 id="welcome-title">Bienvenue à <strong>Bouakro.</strong></h1><p class="hero-tagline">Notre village, notre histoire, notre avenir.</p></div><figure class="chief-portrait"><div class="chief-image"><img src="/chef-bouakro-transparent.png" alt="Portrait officiel de KOUAKOU AMANI DENIS, chef du village de Bouakro" width="1147" height="1371"></div><figcaption><strong>KOUAKOU AMANI DENIS</strong><span>Chef du village de Bouakro</span></figcaption></figure><section class="hero-chief-message" aria-labelledby="chief-message-title">'+chiefMessageContent(chiefMessage,isAdmin)+'</section></section></div>';
 }
 const institutionalFooter='<footer class="home-footer"><div class="footer-identity">'+brand+'</div><div class="footer-location"><p>Portail du village de Bouakro</p><p>Commune de Diabo, Côte d’Ivoire</p></div><small>© BOUAKRO DIGITAL</small></footer>';
 function serviceTiles(items){
@@ -510,7 +510,7 @@ const censusPublic=(token,values=censusDefaults,error='',session=null)=>publicHe
 
 export default {async fetch(req,env){
  const u=new URL(req.url), path=u.pathname.replace(/\/$/,'')||'/', parts=path.split('/').filter(Boolean);
- if(['/style.css','/app.js','/village.svg','/chef-bouakro.jpg','/chef-tenue-traditionnelle.jpg','/logo-bouakro.png'].includes(path))return env.ASSETS.fetch(req);
+ if(['/style.css','/app.js','/village.svg','/chef-bouakro.jpg','/chef-tenue-traditionnelle.jpg','/chef-bouakro-transparent.png','/logo-bouakro.png'].includes(path))return env.ASSETS.fetch(req);
  const db=env.city_d1;
  const sql=(q,...args)=>{const statement=db.prepare(q);return args.length?statement.bind(...args):statement}, all=async(q,...args)=>(await sql(q,...args).all()).results, one=(q,...args)=>sql(q,...args).first(), run=(q,...args)=>sql(q,...args).run();
  // D1 enforces UNIQUE(code_hash); retry a collision, including concurrent inserts.

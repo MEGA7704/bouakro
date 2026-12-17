@@ -315,3 +315,9 @@ Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du 
 - Accueil connecté et tableau de bord Population : identité, matricule, abonnement et accès aux services regroupés dans des cartes alignées, avec descriptions. Tous les liens restent soumis aux permissions et restrictions existantes.
 - Aucune migration SQL. Les ressources d'origine, dont le sceau et les photos, et les bindings D1/KV/R2 sont conservés.
 - 28 tests automatisés réussis. Vérification graphique réelle à réaliser après déploiement (navigateur local indisponible).
+
+## V1.4.6 — Colonnes ouvertes et portrait transparent
+- Suppression des bordures, fonds et ombres des trois colonnes de la bannière publique et connectée. La bannière vert forêt, le titre centré et les paragraphes justifiés restent inchangés.
+- Le même portrait PNG à fond transparent est utilisé à toutes les tailles d'écran. L'image originale JPG est conservée. Le détourage a été réalisé par édition assistée par IA à partir du portrait officiel ; des détails peuvent légèrement différer du fichier d'origine.
+- Le portrait s'adapte à la largeur disponible sans déformation ni rectangle de fond. L'ancienne photographie alternative reste disponible dans les ressources et la prévisualisation administrative.
+- Aucun changement D1, KV, R2 ni migration. 29 tests automatisés réussis, incluant le format PNG RGBA et la route statique du portrait.
