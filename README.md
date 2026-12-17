@@ -274,3 +274,11 @@ Cette mise à jour conserve le schéma D1, les bindings D1/KV/R2 et les ancienne
 - Journal d'audit : recherche par acteur, action et période, export administrateur.
 
 Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du cahier des charges est joint dans l'archive. Les tests locaux ne remplacent pas une recette sur une copie de votre base Cloudflare.
+
+## V1.4.1 — Navigation et maintien de la connexion (17 décembre 2026)
+
+- Visiteur : bouton Recensement sur l'accueil ; bouton Accueil sur la fiche de recensement, le suivi et la confirmation. Les formulaires de connexion restent disponibles, et les informations publiques affichées sur l'accueil demeurent consultables en lecture seule.
+- Après connexion, l'accueil / affiche le menu complet du rôle (administrateur ou population), les raccourcis des services et le bouton Se déconnecter, sans formulaire de connexion ni redirection automatique vers le tableau de bord.
+- Le bouton Accueil est accessible dans le menu latéral, la barre supérieure des espaces privés et l'en-tête des pages publiques. La navigation ne modifie ni n'efface le cookie de session. Le formulaire de recensement possède son propre cookie indépendant.
+- La connexion réussie conserve sa destination existante (tableau de bord, ou lien de retour autorisé). L'accès direct à l'accueil ne ferme pas la session. La déconnexion volontaire reste protégée par POST et CSRF. Les expirations et révocations de session de sécurité restent applicables.
+- Aucun changement du schéma D1 ; aucun changement des bindings Cloudflare. Les 24 tests passent.

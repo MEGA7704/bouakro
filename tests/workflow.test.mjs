@@ -671,3 +671,35 @@ test('V1.4.0 : journal financier, contrôle, référence unique, annulation non 
  const data=await report.text();assert.match(data,/REV-MANUEL-V140/);assert.match(data,/Don manuel/);
  assert.equal(JSON.parse(db.prepare('SELECT value FROM bk_settings WHERE key=?').get('bk:treasury:MANUEL-V140').value).status,'confirmed');
 });
+
+test('V1.4.1 : accueil invité et connecté, menu adapté au rôle, retour du recensement et déconnexion explicite',async()=>{
+ db.exec('DELETE FROM bk_rate');
+ const visitor=await req('/');assert.equal(visitor.status,200);
+ const guest=await visitor.text();assert.match(guest,/href="\/recensement"[^>]*>Recensement</);assert.match(guest,/action="\/login"/);assert.doesNotMatch(guest,/href="\/(vue-village|histoire|evenements|projets|courriers|assistance)(?:\/[^"]*)?"/);assert.doesNotMatch(guest,/action="\/logout"|<aside>/);
+ const census=await req('/recensement');assert.equal(census.status,200);assert.match(await census.text(),/href="\/">Accueil</);
+ const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD})),a=await csrf('/admin/dashboard',admin);
+ const adminHome=await req('/',admin);assert.equal(adminHome.status,200);assert.equal(adminHome.headers.get('set-cookie'),null);
+ const ah=await adminHome.text();assert.match(ah,/<aside>/);assert.match(ah,/href="\/admin\/recensements"/);assert.match(ah,/href="\/admin\/dashboard"/);assert.match(ah,/href="\/">Accueil</);assert.match(ah,/action="\/logout"/);assert.doesNotMatch(ah,/action="\/login"/);
+ const adminCensus=await req('/recensement',admin);assert.equal(adminCensus.status,200);assert.doesNotMatch(adminCensus.headers.get('set-cookie'),/bk_session=/);assert.match(await adminCensus.text(),/href="\/">Accueil</);
+ assert.equal((await req('/',admin)).status,200);
+ assert.equal((await req('/admin/dashboard',admin)).status,200);
+ const fam=Number(db.prepare("INSERT INTO bk_families(name,head) VALUES(?,?)").run('Famille Navigation V141','Chef Navigation V141').lastInsertRowid);
+ const created=await createCensused(admin,a,'Recensé Navigation V141',fam);assert.equal(created.status,200);
+ const code=(await created.text()).match(/<h2>([0-9]{3}BK[0-9]{4})<\/h2>/)[1];
+ const member=db.prepare('SELECT id FROM bk_members WHERE family_id=?').get(fam);
+ const pop=ck(await req('/login','',{mode:'population',head:refForTest(member.id),code})),p=await csrf('/population/dashboard',pop);
+ const home=await req('/',pop);assert.equal(home.status,200);assert.equal(home.headers.get('set-cookie'),null);
+ const ph=await home.text();assert.match(ph,/href="\/population\/dashboard"/);assert.match(ph,/href="\/population\/mes-informations"/);assert.match(ph,/href="\/population\/assistance"/);assert.match(ph,/href="\/histoire"/);assert.match(ph,/action="\/logout"/);assert.doesNotMatch(ph,/href="\/admin\/|action="\/login"/);
+ assert.match(await (await req('/population/dashboard',pop)).text(),/href="\/">Accueil</);
+ const privateCensus=await req('/recensement',pop);assert.equal(privateCensus.status,200);assert.match(await privateCensus.text(),/href="\/">Accueil</);
+ assert.match(await (await req('/histoire',pop)).text(),/action="\/logout"/);
+ assert.equal((await req('/',pop)).status,200);assert.equal((await req('/population/mes-informations',pop)).status,200);
+ assert.notEqual((await req('/logout',pop)).status,303);
+ assert.equal((await req('/population/dashboard',pop)).status,200);
+ assert.equal((await req('/logout',pop,{csrf:p})).status,303);
+ assert.equal((await req('/population/dashboard',pop)).status,401);
+ assert.match(await (await req('/',pop)).text(),/action="\/login"/);
+ assert.equal((await req('/admin/dashboard',admin)).status,200);
+ assert.equal((await req('/logout',admin,{csrf:a})).status,303);
+ assert.equal((await req('/admin/dashboard',admin)).status,401);
+});

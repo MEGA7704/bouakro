@@ -108,3 +108,6 @@ Six scénarios passent : nouvelle structure de fiche, biographies existantes, im
 
 ## V1.4.0
 Deux nouveaux tests de parcours vérifient les statistiques, le registre paginé et son export, la vue du village, les champs spécifiques, le vote unique, l'assistance privée, la validation de rectification sensible, le suivi de complément confidentiel et le journal financier (référence unique, contrôle et contre-écriture). Les 21 tests précédents restent exécutés. Exécution locale par `npm test`.
+
+## V1.4.1
+Le nouveau test de parcours couvre la navigation invité/administrateur/population, l'accès au recensement, les boutons accessibles selon le rôle, la présence du menu connecté, le retour à l'accueil sans réinitialisation de cookie, la protection de la déconnexion et la fin effective de la session uniquement après déconnexion volontaire dans le parcours testé. 24 tests réussis.
