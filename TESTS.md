@@ -129,3 +129,6 @@ Test dédié au mot du chef : visibilité publique et connectée, accès adminis
 
 ## V1.4.7
 30 tests réussis avec Node.js 24 (dont les 29 tests de régression précédents). Contrôles supplémentaires : version de la feuille CSS, présence des deux images d’origine et des accès, bouton de contact unique dans le footer public, styles du dégradé et des frises, grille et règles mobiles. Syntaxe Worker et client vérifiée. Les assets PNG/JPG, les migrations, le schéma SQL et wrangler.toml sont inchangés. Le rendu visuel sur navigateur réel n'a pas été vérifié : l'exécutable Chromium local est absent. Aucun déploiement réel.
+
+## V1.4.8
+30 tests automatisés réussis. Vérification du bouton WhatsApp unique après le footer, de sa position fixe en CSS, des dimensions compactes et de la conservation de la grille, du portrait, du logo et des accès. Syntaxe JavaScript vérifiée. Rendu visuel à contrôler sur le site après déploiement.

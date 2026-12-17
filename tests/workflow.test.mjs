@@ -786,10 +786,10 @@ test('V1.4.6 : portrait transparent unique et colonnes non encadrées',async()=>
  assert.match(css,/V1.4.6[\s\S]*border:0;[\s\S]*background:transparent/);
 });
 
-test('V1.4.7 : maquette institutionnelle, assets originaux et contact intégré au pied de page',async()=>{
+test('V1.4.8 : maquette institutionnelle compacte, assets originaux et WhatsApp flottant',async()=>{
  const markup=await (await req('/')).text();
- assert.match(markup,/href="\/style\.css\?v=1\.4\.7"/);
- assert.match(markup,/<footer class="home-footer">[\s\S]*href="https:\/\/wa\.me\/2250777041790"[\s\S]*<\/footer>/);
+ assert.match(markup,/href="\/style\.css\?v=1\.4\.8"/);
+ assert.match(markup,/<\/footer><a class="whatsapp-float no-print" href="https:\/\/wa\.me\/2250777041790"/);
  assert.equal((markup.match(/href="https:\/\/wa\.me\/2250777041790"/g)||[]).length,1);
  assert.match(markup,/src="\/logo-bouakro\.png"/);
  assert.match(markup,/src="\/chef-bouakro-transparent\.png"/);
@@ -800,4 +800,7 @@ test('V1.4.7 : maquette institutionnelle, assets originaux et contact intégré 
  assert.match(css,/\.landing-institutional \.hero::before/);
  assert.match(css,/grid-template-columns:minmax\(0,1\.01fr\) minmax\(0,\.94fr\) minmax\(0,1\.46fr\)/);
  assert.match(css,/@media\(max-width:620px\)/);
+ assert.match(css,/\.home \.whatsapp-float \{position:fixed;right:18px;bottom:18px/);
+ assert.match(css,/font-size:clamp\(25px,2\.4vw,38px\)/);
+ assert.match(css,/font-size:clamp\(38px,4\.5vw,78px\)/);
 });

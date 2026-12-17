@@ -329,3 +329,9 @@ Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du 
 - Adaptation tablette (deux colonnes puis le message) et téléphone (une colonne). L’accueil connecté conserve son menu, ses services et son accès au tableau de bord.
 - Aucun changement du schéma ou des bindings D1/KV/R2. Aucune migration à appliquer pour cette mise à jour. Déployer le dossier public sur le projet Cloudflare Pages existant.
 - La feuille de styles est versionnée dans le HTML pour faciliter le rafraîchissement après la mise à jour.
+
+## V1.4.8 — Tailles compactes et WhatsApp flottant
+- Conservation de la maquette V1.4.7 (fond vert en dégradé, frises, trois colonnes et portrait transparent).
+- Retour aux dimensions typographiques de la V1.4.6 pour les titres, le slogan, le mot du chef, les informations et les boutons de l’en-tête. Logo et pied de page compactés pour conserver les proportions.
+- Le bouton WhatsApp est de nouveau indépendant du pied de page et ancré en bas à droite de l’écran. Le numéro et le lien restent identiques.
+- Aucun changement D1/KV/R2, aucune migration. Déployer le dossier public sur le projet existant.
