@@ -111,3 +111,6 @@ Deux nouveaux tests de parcours vérifient les statistiques, le registre paginé
 
 ## V1.4.1
 Le nouveau test de parcours couvre la navigation invité/administrateur/population, l'accès au recensement, les boutons accessibles selon le rôle, la présence du menu connecté, le retour à l'accueil sans réinitialisation de cookie, la protection de la déconnexion et la fin effective de la session uniquement après déconnexion volontaire dans le parcours testé. 24 tests réussis.
+
+## V1.4.2
+Nouveau test serveur : fenêtre fermée par défaut, onglet approprié sélectionné sur lien direct, deux formulaires séparés, ouverture avec destination autorisée, réouverture après erreur de connexion sans afficher les secrets, et absence de fenêtre de connexion dans l'accueil authentifié. 25 tests réussis. Le test visuel Playwright n'a pas pu démarrer (Chromium absent) ; la validation graphique sur les tailles d'écran reste à faire.

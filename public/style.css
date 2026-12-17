@@ -561,3 +561,50 @@ body{min-width:0}
 .shell .village-highlights{padding:12px 0}
 .top .actions a.btn,.top .actions button{white-space:nowrap}
 @media(max-width:650px){.connected-home-hero{grid-template-columns:1fr;gap:18px}.connected-home-hero img{max-width:160px;max-height:185px;justify-self:start}.public-head nav{flex-wrap:wrap}.top .actions a.btn{padding:7px 9px;font-size:12px}.top .actions button{padding:7px 9px;font-size:12px}}
+
+/* V1.4.2 — Accueil institutionnel et dialogue de connexion. */
+.home .public-head{padding:16px clamp(18px,4vw,75px);min-height:78px}
+.home .public-head nav{gap:12px}
+.home .public-head .nav-login{background:#194d3a;color:white;border:1px solid #194d3a;padding:10px 22px;font-weight:750}
+.home .public-head .nav-login:hover{background:#11392c;color:white}
+.home .public-head .nav-census{background:transparent;color:#194d3a;border:1px solid #b6c9bc;padding:10px 20px}
+.home .public-head .nav-census:hover{background:#e7eee8}
+.home .welcome-band{padding-inline:clamp(18px,4vw,75px)}
+.home .landing-institutional{display:block;padding:24px clamp(18px,4vw,75px);width:100%;max-width:none;margin:0}
+.home .landing-institutional .hero{grid-template-columns:minmax(0,1.36fr) minmax(0,.84fr);min-height:clamp(435px,37vw,630px);background:radial-gradient(ellipse at 95% 0%,#315b43,#173d2f 46%,#11362a 83%);border-radius:18px;align-items:center}
+.home .landing-institutional .hero-content{padding:clamp(32px,5.1vw,90px);align-self:center}
+.home .landing-institutional .hero h1{font-size:clamp(48px,5.4vw,92px);line-height:1.02;letter-spacing:-2.6px;margin-bottom:25px}
+.home .landing-institutional .hero-description{font-size:clamp(15px,1.1vw,18px);max-width:620px;text-align:justify;line-height:1.8;margin-bottom:28px}
+.home .hero-actions{display:flex;gap:12px;flex-wrap:wrap}
+.home .hero-actions .btn{min-height:50px;min-width:155px;font-size:15px;gap:20px}
+.home .hero-access-note{color:#c2d6c8;font-size:13px;margin:14px 0 0}
+.home .landing-institutional .chief-portrait{justify-self:center;align-self:center;width:min(100% - 48px,500px);margin:26px 32px 26px 0;border:1px solid #dec58b;border-radius:12px;box-shadow:0 15px 35px #0b211e35}
+.home .landing-institutional .chief-image{flex:none;min-height:0;height:clamp(300px,29vw,470px);overflow:hidden;background:#fff}
+.home .landing-institutional .chief-image img{height:100%;width:100%;max-height:none;object-fit:contain;object-position:center bottom}
+.home .landing-institutional .chief-portrait figcaption{padding:17px 22px;gap:4px}
+.home .chief-section{margin:0 clamp(18px,4vw,75px) 20px}
+.home .village-highlights{padding:12px clamp(18px,4vw,75px) 35px}
+.home .village-highlights .cards:empty{display:none}
+.login-modal-open{overflow:hidden}
+.login-dialog:not([open]){display:none}
+.login-dialog[open]{display:block}
+.login-dialog{position:fixed;inset:0;margin:auto;border:0;border-radius:18px;padding:0;color:var(--ink);background:#fff;width:min(560px,calc(100vw - 32px));max-width:calc(100vw - 32px);height:fit-content;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;box-shadow:0 25px 100px #0c201b55;z-index:100}
+.login-dialog::backdrop{background:#102b24b8;backdrop-filter:blur(3px)}
+.login-dialog .login{position:relative;display:block;width:100%;max-width:none;margin:0;padding:25px 34px 30px;border:0;box-shadow:none;border-radius:0;min-height:0;background:white}
+.login-dialog .login-heading{text-align:center;margin-bottom:10px}
+.login-dialog .login-heading .login-emblem{margin:0 auto 11px;width:43px;height:43px}
+.login-dialog .login-heading h2{font-size:29px;line-height:1.2;margin-bottom:6px;color:var(--dark)}
+.login-dialog .login-heading p{margin:0;font-size:14px}
+.login-dialog .login-close{position:absolute;right:16px;top:16px;display:grid;place-items:center;width:36px;height:36px;line-height:1;border:1px solid var(--line);border-radius:50%;font-size:24px;color:var(--green);background:#f3f7f3;text-decoration:none}
+.login-dialog .login-close:hover{background:#e1eee2}
+.login-dialog .tabs{margin:17px 0 17px}
+.login-dialog [role=tabpanel][hidden]{display:none!important}
+.login-dialog form{margin:0}
+.login-dialog label{font-size:13px;line-height:1.45;display:block}
+.login-dialog .login-help{margin-top:17px;padding-top:12px}
+.login-dialog .login-help p{font-size:12px}
+.login-dialog .login-submit{margin-top:3px}
+.login-dialog :focus-visible{outline:2px solid #b78a42;outline-offset:2px}
+@media(max-width:900px){.home .landing-institutional .hero{grid-template-columns:minmax(0,1fr) minmax(0,.8fr);min-height:0}.home .landing-institutional .hero-content{padding:30px}.home .landing-institutional .hero h1{font-size:clamp(40px,6.7vw,63px)}.home .landing-institutional .chief-portrait{width:calc(100% - 24px);margin:18px 18px 18px 0}.home .landing-institutional .chief-image{height:clamp(230px,38vw,360px)}}
+@media(max-width:620px){.home .public-head{padding:12px 16px;gap:12px}.home .public-head .nav-census,.home .public-head .nav-login{padding:8px 13px;font-size:12px}.home .landing-institutional{padding:15px 12px}.home .landing-institutional .hero{display:flex;flex-direction:column;align-items:stretch}.home .landing-institutional .hero-content{padding:30px 24px 20px;align-self:stretch}.home .landing-institutional .hero h1{font-size:clamp(43px,11vw,65px)}.home .hero-actions .btn{min-width:0;flex:1;padding:11px 12px;gap:8px;font-size:14px}.home .landing-institutional .chief-portrait{display:flex;flex-direction:row;align-self:stretch;width:auto;margin:0 16px 16px}.home .landing-institutional .chief-image{width:44%;height:180px;flex:none}.home .landing-institutional .chief-portrait figcaption{padding:12px;flex:1;border-top:0;border-left:3px solid #c2a168}.login-dialog{width:calc(100vw - 20px);max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}.login-dialog .login{padding:22px 19px}.login-dialog .login-heading h2{font-size:25px}.login-dialog .login-close{top:12px;right:12px}}
+@media(max-width:350px){.login-dialog .login{padding:18px 13px}.login-dialog .tabs a{font-size:11px}.home .hero-actions .btn{font-size:13px}.home .landing-institutional .chief-image{height:154px}}

@@ -282,3 +282,11 @@ Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du 
 - Le bouton Accueil est accessible dans le menu latéral, la barre supérieure des espaces privés et l'en-tête des pages publiques. La navigation ne modifie ni n'efface le cookie de session. Le formulaire de recensement possède son propre cookie indépendant.
 - La connexion réussie conserve sa destination existante (tableau de bord, ou lien de retour autorisé). L'accès direct à l'accueil ne ferme pas la session. La déconnexion volontaire reste protégée par POST et CSRF. Les expirations et révocations de session de sécurité restent applicables.
 - Aucun changement du schéma D1 ; aucun changement des bindings Cloudflare. Les 24 tests passent.
+
+## V1.4.2 — Accueil professionnel et dialogue de connexion (17 décembre 2026)
+
+- Accueil public : présentation institutionnelle pleine largeur, portrait du chef conservé, boutons Connexion et Recensement dans l'en-tête et dans la présentation.
+- Connexion : fenêtre modale centrée, largeur adaptative, champs alignés, fond assombri ; deux onglets Population et Super Administrateur, sans rechargement avec JavaScript. Fermeture par croix, Échap ou clic en dehors. Les liens directs `/?connexion=population` et `/?connexion=admin` restent disponibles en accès alternatif, et réouvrent la fenêtre.
+- Les erreurs d'authentification réaffichent la fenêtre, le type de compte et la destination autorisée, sans restituer les secrets. Les identifiants confidentiels sont effacés à la fermeture de la fenêtre. Le mécanisme CSRF, la double authentification et le contrôle des sessions restent actifs.
+- Le menu de l'utilisateur connecté et les accès publics de V1.4.1 sont conservés. Aucune nouvelle migration.
+- 25 tests automatisés locaux réussis (HTML et logique d'authentification). L'essai graphique automatisé n'a pas pu démarrer faute de binaire Chromium dans l'environnement ; vérifier le rendu et la fenêtre sur ordinateur et téléphone lors du déploiement.

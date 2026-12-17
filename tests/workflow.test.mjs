@@ -703,3 +703,25 @@ test('V1.4.1 : accueil invité et connecté, menu adapté au rôle, retour du re
  assert.equal((await req('/logout',admin,{csrf:a})).status,303);
  assert.equal((await req('/admin/dashboard',admin)).status,401);
 });
+
+test('V1.4.2 : accueil épuré, dialogue de connexion, onglets et réouverture sur erreur',async()=>{
+ db.exec('DELETE FROM bk_rate');
+ const home=await req('/'),body=await home.text();assert.equal(home.status,200);
+ assert.match(body,/<dialog id="login-dialog" class="login-dialog" aria-labelledby="login-title">/);
+ assert.equal((body.match(/data-login-open/g)||[]).length,2);
+ assert.match(body,/<div id="login-panel-admin" role="tabpanel" aria-labelledby="login-tab-admin" hidden>/);
+ assert.match(body,/<div id="login-panel-population" role="tabpanel" aria-labelledby="login-tab-population">/);
+ assert.ok(body.indexOf('</main>')<body.indexOf('<dialog'));
+ assert.equal((body.match(/action="\/login"/g)||[]).length,2);
+ const admin=await req('/?connexion=admin'),adminHTML=await admin.text();
+ assert.match(adminHTML,/<dialog[^>]+open data-login-auto>/);
+ assert.match(adminHTML,/<div id="login-panel-population"[^>]+hidden>/);
+ assert.match(adminHTML,/<div id="login-panel-admin" role="tabpanel" aria-labelledby="login-tab-admin">/);
+ const population=await req('/?connexion=population');assert.match(await population.text(),/<dialog[^>]+open data-login-auto>/);
+ const intent=await req('/?retour=%2Fpopulation%2Fassistance');const markup=await intent.text();assert.match(markup,/<dialog[^>]+open data-login-auto>/);assert.equal((markup.match(/name="return_to" value="\/population\/assistance"/g)||[]).length,2);
+ const bad=await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:'wrong-secret-V142'});assert.equal(bad.status,401);
+ const error=await bad.text();assert.match(error,/<dialog[^>]+open data-login-auto>/);assert.match(error,/Identifiants incorrects/);assert.doesNotMatch(error,/wrong-secret-V142/);
+ const wrong=await req('/login','',{mode:'population',head:'Inconnu',code:'wrong-code-V142',return_to:'/population/assistance'});assert.equal(wrong.status,401);const wrongHTML=await wrong.text();assert.match(wrongHTML,/<dialog[^>]+open data-login-auto>/);assert.match(wrongHTML,/name="return_to" value="\/population\/assistance"/);assert.doesNotMatch(wrongHTML,/wrong-code-V142/);
+ const session=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
+ const connected=await req('/',session);assert.equal(connected.status,200);assert.doesNotMatch(await connected.text(),/id="login-dialog"/);
+});

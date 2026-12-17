@@ -113,3 +113,59 @@ for(const inherit of document.querySelectorAll('input[name="inherit"]')){
  const f=inherit.closest('form');if(!f)continue;
  f.addEventListener('change',e=>{if(e.target.name==='permission')inherit.checked=false;});
 }
+
+// V1.4.2 : dialogue de connexion natif. Les liens restent utilisables sans JS.
+{
+ const dialog=document.getElementById('login-dialog');
+ if(dialog){
+  let opener=null;
+  const tabs=[...dialog.querySelectorAll('[data-login-tab]')];
+  const activate=(mode,focus=false)=>{
+   for(const tab of tabs){
+    const selected=tab.dataset.loginTab===mode;
+    tab.classList.toggle('active',selected);tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;
+    document.getElementById(tab.getAttribute('aria-controls')).hidden=!selected;
+    if(selected&&focus)tab.focus();
+   }
+  };
+  const open=()=>{
+   if(dialog.open)return;
+   if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
+   document.body.classList.add('login-modal-open');
+   (tabs.find(t=>t.getAttribute('aria-selected')==='true')||tabs[0])?.focus();
+  };
+  const finish=()=>{
+   for(const toggle of dialog.querySelectorAll('[data-password-toggle]')){const input=document.getElementById(toggle.dataset.passwordToggle);if(input){input.type='password';input.value='';toggle.textContent='Afficher';toggle.setAttribute('aria-pressed','false');}}
+   const otp=dialog.querySelector('[name=otp]');if(otp)otp.value='';
+   document.body.classList.remove('login-modal-open');
+   const url=new URL(location.href);
+   if(url.searchParams.has('connexion')||url.searchParams.has('retour')){
+    url.searchParams.delete('connexion');url.searchParams.delete('retour');
+    history.replaceState(null,'',url.pathname+url.search+url.hash);
+   }
+   (opener||document.querySelector('[data-login-open]'))?.focus();
+  };
+  const close=()=>{
+   if(typeof dialog.close==='function')dialog.close();else{dialog.removeAttribute('open');finish();}
+  };
+  for(const trigger of document.querySelectorAll('[data-login-open]'))trigger.addEventListener('click',e=>{
+   if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
+   e.preventDefault();opener=trigger;activate('population');open();
+  });
+  for(const tab of tabs)tab.addEventListener('click',e=>{
+   if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
+   e.preventDefault();activate(tab.dataset.loginTab,true);
+  });
+  dialog.querySelector('[data-login-close]').addEventListener('click',e=>{e.preventDefault();close();});
+  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();}});
+  dialog.addEventListener('keydown',e=>{
+   const tab=e.target.closest('[data-login-tab]');
+   if(tab&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
+    e.preventDefault();let index=tabs.indexOf(tab);index=e.key==='Home'?0:e.key==='End'?tabs.length-1:(index+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;activate(tabs[index].dataset.loginTab,true);
+   }
+   if(e.key==='Escape'&&typeof dialog.close!=='function')close();
+  });
+  dialog.addEventListener('close',finish);
+  if(dialog.hasAttribute('data-login-auto')){dialog.removeAttribute('open');open();}
+ }
+}
