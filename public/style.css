@@ -608,3 +608,21 @@ body{min-width:0}
 @media(max-width:900px){.home .landing-institutional .hero{grid-template-columns:minmax(0,1fr) minmax(0,.8fr);min-height:0}.home .landing-institutional .hero-content{padding:30px}.home .landing-institutional .hero h1{font-size:clamp(40px,6.7vw,63px)}.home .landing-institutional .chief-portrait{width:calc(100% - 24px);margin:18px 18px 18px 0}.home .landing-institutional .chief-image{height:clamp(230px,38vw,360px)}}
 @media(max-width:620px){.home .public-head{padding:12px 16px;gap:12px}.home .public-head .nav-census,.home .public-head .nav-login{padding:8px 13px;font-size:12px}.home .landing-institutional{padding:15px 12px}.home .landing-institutional .hero{display:flex;flex-direction:column;align-items:stretch}.home .landing-institutional .hero-content{padding:30px 24px 20px;align-self:stretch}.home .landing-institutional .hero h1{font-size:clamp(43px,11vw,65px)}.home .hero-actions .btn{min-width:0;flex:1;padding:11px 12px;gap:8px;font-size:14px}.home .landing-institutional .chief-portrait{display:flex;flex-direction:row;align-self:stretch;width:auto;margin:0 16px 16px}.home .landing-institutional .chief-image{width:44%;height:180px;flex:none}.home .landing-institutional .chief-portrait figcaption{padding:12px;flex:1;border-top:0;border-left:3px solid #c2a168}.login-dialog{width:calc(100vw - 20px);max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}.login-dialog .login{padding:22px 19px}.login-dialog .login-heading h2{font-size:25px}.login-dialog .login-close{top:12px;right:12px}}
 @media(max-width:350px){.login-dialog .login{padding:18px 13px}.login-dialog .tabs a{font-size:11px}.home .hero-actions .btn{font-size:13px}.home .landing-institutional .chief-image{height:154px}}
+
+/* V1.4.3 — Mot du chef du village */
+.chief-message-section{display:grid;grid-template-columns:minmax(195px,295px) minmax(0,1fr);gap:clamp(24px,4vw,65px);align-items:center;background:#fff;border:1px solid #dce5df;border-radius:16px;padding:clamp(22px,3.4vw,48px);margin:22px 0;box-shadow:0 8px 25px #15392d09;min-width:0}
+.home .chief-message-section{margin:0 clamp(18px,4vw,75px) 24px}
+.chief-message-portrait{background:#f7f4eb;border:1px solid #ddd1b7;border-radius:12px;overflow:hidden;align-self:stretch;display:flex;flex-direction:column;justify-content:end}
+.chief-message-portrait img{display:block;width:100%;height:clamp(220px,27vw,360px);object-fit:contain;object-position:center bottom;background:white}
+.chief-message-caption{padding:15px 18px;border-top:3px solid #c5a569;display:flex;flex-direction:column;gap:3px;color:var(--dark);font-size:13px}
+.chief-message-caption strong{font-size:16px;line-height:1.3}
+.chief-message-caption span{color:var(--muted)}
+.chief-message-body{min-width:0}
+.chief-message-body h2{font-family:Georgia,'Times New Roman',serif;color:var(--dark);font-size:clamp(27px,3vw,44px);letter-spacing:-.5px;font-weight:500;line-height:1.2;margin:0}
+.chief-message-rule{width:58px;height:3px;background:#c5a569;border-radius:9px;margin:17px 0 20px}
+.chief-message-review{font-size:12px;color:#785b33!important;margin-bottom:15px}
+.chief-message-text p{font-size:clamp(14px,1.05vw,17px);line-height:1.85;text-align:justify;color:#344b40;margin-bottom:16px;overflow-wrap:anywhere}
+.chief-message-signature{font-weight:750;color:var(--dark);margin:14px 0 0;text-align:right}
+.chief-message-signature span{font-weight:400;font-size:13px;color:var(--muted)}
+.chief-message-body .actions{margin-top:16px}
+@media(max-width:700px){.chief-message-section{grid-template-columns:1fr;gap:20px;padding:22px}.home .chief-message-section{margin:0 12px 20px}.chief-message-portrait{max-width:245px;justify-self:center;width:100%;align-self:start}.chief-message-portrait img{height:245px}.chief-message-body h2{font-size:29px}.chief-message-text p{line-height:1.75}}

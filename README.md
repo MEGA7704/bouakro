@@ -290,3 +290,10 @@ Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du 
 - Les erreurs d'authentification réaffichent la fenêtre, le type de compte et la destination autorisée, sans restituer les secrets. Les identifiants confidentiels sont effacés à la fermeture de la fenêtre. Le mécanisme CSRF, la double authentification et le contrôle des sessions restent actifs.
 - Le menu de l'utilisateur connecté et les accès publics de V1.4.1 sont conservés. Aucune nouvelle migration.
 - 25 tests automatisés locaux réussis (HTML et logique d'authentification). L'essai graphique automatisé n'a pas pu démarrer faute de binaire Chromium dans l'environnement ; vérifier le rendu et la fenêtre sur ordinateur et téléphone lors du déploiement.
+
+## V1.4.3 — Mot du chef du village
+
+- Section dédiée à l'accueil, public et connecté, avec portrait en tenue traditionnelle, texte justifié et mise en page adaptable.
+- Le message initial est une proposition de rédaction, identifiée comme telle. Pour publier le message approuvé : Paramètres > Mot du chef du village, saisir ou modifier le texte, confirmer son approbation par le chef puis publier. Le texte est enregistré dans D1 (table existante `bk_settings`) et affiché sur l'accueil. Les modifications sont journalisées.
+- La présentation existante de l'accueil reste inchangée et modifiable via Paramètres > Présentation publique. Aucun changement SQL nécessaire.
+- 26 tests automatisés réussis. Le rendu visuel reste à vérifier après déploiement.

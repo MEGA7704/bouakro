@@ -114,3 +114,6 @@ Le nouveau test de parcours couvre la navigation invité/administrateur/populati
 
 ## V1.4.2
 Nouveau test serveur : fenêtre fermée par défaut, onglet approprié sélectionné sur lien direct, deux formulaires séparés, ouverture avec destination autorisée, réouverture après erreur de connexion sans afficher les secrets, et absence de fenêtre de connexion dans l'accueil authentifié. 25 tests réussis. Le test visuel Playwright n'a pas pu démarrer (Chromium absent) ; la validation graphique sur les tailles d'écran reste à faire.
+
+## V1.4.3
+Test dédié au mot du chef : visibilité publique et connectée, accès administratif, confirmation obligatoire, contrôle CSRF, publication D1, texte échappé et affichage de la version approuvée. 26 tests réussis.

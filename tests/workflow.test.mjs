@@ -725,3 +725,20 @@ test('V1.4.2 : accueil épuré, dialogue de connexion, onglets et réouverture s
  const session=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
  const connected=await req('/',session);assert.equal(connected.status,200);assert.doesNotMatch(await connected.text(),/id="login-dialog"/);
 });
+
+test('V1.4.3 : mot du chef visible, publication administrative et texte sécurisé',async()=>{
+ db.exec('DELETE FROM bk_rate');
+ const first=await req('/');assert.equal(first.status,200);const initial=await first.text();
+ assert.match(initial,/Mot du chef du village/);assert.match(initial,/Proposition de message, à valider par la chefferie/);assert.match(initial,/chef-tenue-traditionnelle\.jpg/);
+ assert.equal((await req('/admin/parametres/mot-chef')).status,401);
+ const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD})),a=await csrf('/admin/dashboard',admin);
+ const panel=await req('/admin/parametres',admin);assert.match(await panel.text(),/href="\/admin\/parametres\/mot-chef"/);
+ const editor=await req('/admin/parametres/mot-chef',admin);assert.equal(editor.status,200);assert.match(await editor.text(),/name="chief_message"/);
+ assert.equal((await req('/admin/parametres/mot-chef',admin,{csrf:a,chief_message:'Non confirmé'})).status,400);
+ assert.equal((await req('/admin/parametres/mot-chef',admin,{csrf:'bad',chief_message:'Non autorisé',confirmed:'1'})).status,403);
+ const message='Bienvenue aux filles et fils de Bouakro.\n\nEnsemble, bâtissons notre avenir. <script>test</script>';
+ assert.equal((await req('/admin/parametres/mot-chef',admin,{csrf:a,chief_message:message,confirmed:'1'})).status,303);
+ const pub=await req('/');const markup=await pub.text();assert.match(markup,/Bienvenue aux filles et fils de Bouakro/);assert.match(markup,/&lt;script&gt;test&lt;\/script&gt;/);assert.doesNotMatch(markup,/<script>test<\/script>/);assert.doesNotMatch(markup,/Proposition de message, à valider/);
+ const privateHome=await req('/',admin);assert.match(await privateHome.text(),/Modifier le mot du chef/);
+ assert.equal(db.prepare("SELECT value FROM bk_settings WHERE key='bk:public:chief-message'").get().value,message);
+});
