@@ -785,3 +785,19 @@ test('V1.4.6 : portrait transparent unique et colonnes non encadrées',async()=>
  const css=fs.readFileSync(new URL('../public/style.css',import.meta.url),'utf8');
  assert.match(css,/V1.4.6[\s\S]*border:0;[\s\S]*background:transparent/);
 });
+
+test('V1.4.7 : maquette institutionnelle, assets originaux et contact intégré au pied de page',async()=>{
+ const markup=await (await req('/')).text();
+ assert.match(markup,/href="\/style\.css\?v=1\.4\.7"/);
+ assert.match(markup,/<footer class="home-footer">[\s\S]*href="https:\/\/wa\.me\/2250777041790"[\s\S]*<\/footer>/);
+ assert.equal((markup.match(/href="https:\/\/wa\.me\/2250777041790"/g)||[]).length,1);
+ assert.match(markup,/src="\/logo-bouakro\.png"/);
+ assert.match(markup,/src="\/chef-bouakro-transparent\.png"/);
+ assert.match(markup,/class="nav-census" href="\/recensement"/);
+ assert.match(markup,/data-login-open/);
+ const css=fs.readFileSync(new URL('../public/style.css',import.meta.url),'utf8').split('/* V1.4.7')[1];
+ assert.match(css,/radial-gradient\(/);
+ assert.match(css,/\.landing-institutional \.hero::before/);
+ assert.match(css,/grid-template-columns:minmax\(0,1\.01fr\) minmax\(0,\.94fr\) minmax\(0,1\.46fr\)/);
+ assert.match(css,/@media\(max-width:620px\)/);
+});

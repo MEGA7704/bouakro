@@ -126,3 +126,6 @@ Test dédié au mot du chef : visibilité publique et connectée, accès adminis
 
 ## V1.4.6
 29 tests réussis, dont vérification du portrait unique PNG RGBA, de sa route statique, et des styles des colonnes ouvertes. Le canal alpha contient des pixels entièrement transparents et opaques. Contrôle graphique final à faire après déploiement.
+
+## V1.4.7
+30 tests réussis avec Node.js 24 (dont les 29 tests de régression précédents). Contrôles supplémentaires : version de la feuille CSS, présence des deux images d’origine et des accès, bouton de contact unique dans le footer public, styles du dégradé et des frises, grille et règles mobiles. Syntaxe Worker et client vérifiée. Les assets PNG/JPG, les migrations, le schéma SQL et wrangler.toml sont inchangés. Le rendu visuel sur navigateur réel n'a pas été vérifié : l'exécutable Chromium local est absent. Aucun déploiement réel.

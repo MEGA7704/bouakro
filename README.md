@@ -321,3 +321,11 @@ Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du 
 - Le même portrait PNG à fond transparent est utilisé à toutes les tailles d'écran. L'image originale JPG est conservée. Le détourage a été réalisé par édition assistée par IA à partir du portrait officiel ; des détails peuvent légèrement différer du fichier d'origine.
 - Le portrait s'adapte à la largeur disponible sans déformation ni rectangle de fond. L'ancienne photographie alternative reste disponible dans les ressources et la prévisualisation administrative.
 - Aucun changement D1, KV, R2 ni migration. 29 tests automatisés réussis, incluant le format PNG RGBA et la route statique du portrait.
+
+## V1.4.7 — Nouvelle présentation institutionnelle de l’accueil
+- Maquette de l’accueil reproduite en HTML/CSS : pleine largeur sans cadre, dégradé vert forêt, titres serif dorés et blancs, frises géométriques discrètes et trois zones ouvertes.
+- Reprise du sceau, du portrait PNG et du message dynamique déjà présents, sans remplacer ni retoucher les fichiers d’images de la V1.4.6.
+- En-tête et bande républicaine repensés, contact WhatsApp intégré au pied de page public. Recensement et dialogue de connexion restent accessibles.
+- Adaptation tablette (deux colonnes puis le message) et téléphone (une colonne). L’accueil connecté conserve son menu, ses services et son accès au tableau de bord.
+- Aucun changement du schéma ou des bindings D1/KV/R2. Aucune migration à appliquer pour cette mise à jour. Déployer le dossier public sur le projet Cloudflare Pages existant.
+- La feuille de styles est versionnée dans le HTML pour faciliter le rafraîchissement après la mise à jour.
