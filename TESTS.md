@@ -117,3 +117,6 @@ Nouveau test serveur : fenêtre fermée par défaut, onglet approprié sélectio
 
 ## V1.4.3
 Test dédié au mot du chef : visibilité publique et connectée, accès administratif, confirmation obligatoire, contrôle CSRF, publication D1, texte échappé et affichage de la version approuvée. 26 tests réussis.
+
+## V1.4.4
+27 tests réussis avec Node.js 24. La nouvelle régression vérifie les trois zones de la bannière, l'absence des anciennes sections, la navigation, le lien WhatsApp, le sceau dans l'en-tête d'impression et les assets Cloudflare. Les tests d'accès, de publication, de recensement, de rapports et de sécurité précédents sont conservés. Vérification graphique et de l'impression réelle à réaliser après déploiement.

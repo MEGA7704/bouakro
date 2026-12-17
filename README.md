@@ -297,3 +297,13 @@ Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du 
 - Le message initial est une proposition de rédaction, identifiée comme telle. Pour publier le message approuvé : Paramètres > Mot du chef du village, saisir ou modifier le texte, confirmer son approbation par le chef puis publier. Le texte est enregistré dans D1 (table existante `bk_settings`) et affiché sur l'accueil. Les modifications sont journalisées.
 - La présentation existante de l'accueil reste inchangée et modifiable via Paramètres > Présentation publique. Aucun changement SQL nécessaire.
 - 26 tests automatisés réussis. Le rendu visuel reste à vérifier après déploiement.
+
+## V1.4.4 — Accueil institutionnel et sceau officiel
+
+- La bannière publique et connectée comporte trois colonnes sur fond vert forêt : présentation, photo authentique et mot du chef. Sur les écrans étroits, les colonnes se réorganisent. Les photographies originales sont conservées sans retouche ; le cadre de présentation est transparent, sans bordure.
+- Les boutons Connexion et Recensement restent accessibles dans la navigation publique. Les sections Vue du village et Actualités et initiatives ont été retirées de l'accueil, mais leurs modules et pages dédiées restent accessibles selon les autorisations existantes.
+- Le sceau fourni est intégré à l'en-tête, au dialogue de connexion, au pied de page institutionnel, à la couverture du livre familial et à l'en-tête d'impression commun (fiches, dossiers, rapports et PDF générés par le navigateur). Les exports CSV sont conservés au format tabulaire, qui ne prend pas en charge les images ; les fichiers importés sont conservés à l'identique. Les restrictions d'impression de l'espace Population restent en vigueur.
+- Le bouton WhatsApp ouvre https://wa.me/2250777041790 et est masqué à l'impression.
+- Le texte fourni est la proposition initiale à valider via **Paramètres > Mot du chef du village**. La description publique et le message déjà personnalisés dans KV/D1 restent prioritaires afin de ne pas écraser les données existantes. Pour publier la nouvelle rédaction si un message antérieur est déjà approuvé, la saisir dans ce panneau, confirmer l'approbation de la chefferie et publier.
+- Aucune migration SQL ni modification des bindings D1, KV et R2. Remplacer le code de la version précédente et redéployer le projet Cloudflare Pages sans réinitialiser les bases.
+- 27 tests automatisés réussis. Le rendu visuel sur ordinateur et mobile reste à vérifier après déploiement : le binaire Chromium n'est pas disponible dans l'environnement de test.

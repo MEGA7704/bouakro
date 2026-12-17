@@ -626,3 +626,61 @@ body{min-width:0}
 .chief-message-signature span{font-weight:400;font-size:13px;color:var(--muted)}
 .chief-message-body .actions{margin-top:16px}
 @media(max-width:700px){.chief-message-section{grid-template-columns:1fr;gap:20px;padding:22px}.home .chief-message-section{margin:0 12px 20px}.chief-message-portrait{max-width:245px;justify-self:center;width:100%;align-self:start}.chief-message-portrait img{height:245px}.chief-message-body h2{font-size:29px}.chief-message-text p{line-height:1.75}}
+
+/* V1.4.4 — Identité visuelle et accueil institutionnel à trois colonnes */
+.brand-seal{display:block;width:56px;height:56px;flex:0 0 56px;object-fit:contain;padding:3px;border-radius:50%;background:#fff}
+aside .brand-seal,.home-footer .brand-seal{padding:4px;background:#fff}
+.top .brand-seal{width:45px;height:45px;flex-basis:45px}
+.login-emblem,.login-dialog .login-heading .login-emblem{width:64px;height:64px;border:0;background:transparent}
+.login-emblem .brand-seal{width:64px;height:64px}
+.book-cover .brand-seal{width:105px;height:105px;flex-basis:auto;margin:0 auto 18px;padding:0}
+.print-letterhead{display:none}
+.home .landing-institutional,.connected-institutional .landing-institutional{display:block;max-width:none;min-height:0;margin:0;width:100%;padding:24px clamp(16px,3vw,56px)}
+.connected-institutional .landing-institutional{padding:0 0 24px}
+.home .landing-institutional .hero,.connected-institutional .landing-institutional .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.88fr) minmax(0,1.42fr);gap:clamp(15px,2.2vw,40px);align-items:center;min-height:0;padding:clamp(22px,3vw,52px);border:1px solid #b99558;border-radius:18px;background:#123e2e;overflow:hidden}
+.home .landing-institutional .hero-content,.connected-institutional .hero-content{padding:0;align-self:center;min-width:0;text-align:center}
+.home .landing-institutional .hero h1,.connected-institutional .hero h1{font-size:clamp(35px,4.2vw,71px);line-height:1.04;margin:0 0 21px;letter-spacing:-1.5px}
+.landing-institutional .hero-rule{margin:17px auto 22px}
+.landing-institutional .hero .eyebrow{font-size:11px;line-height:1.65;letter-spacing:1.3px}
+.home .landing-institutional .hero-description,.connected-institutional .hero-description{max-width:none;text-align:justify;line-height:1.75;font-size:15px;margin:12px 0 19px}
+.landing-institutional .hero-access-note{font-size:13px;color:#e1d1a5;margin:0;line-height:1.55}
+.home .landing-institutional .chief-portrait,.connected-institutional .chief-portrait{display:flex;flex-direction:column;justify-content:center;align-items:center;align-self:center;width:100%;margin:0;padding:0;background:transparent;border:0;box-shadow:none;overflow:visible;border-radius:0}
+.home .landing-institutional .chief-image,.connected-institutional .chief-image{background:transparent;display:block;min-height:0;width:100%;height:auto;flex:none}
+.landing-institutional .chief-image picture{display:block}
+.home .landing-institutional .chief-image img,.connected-institutional .chief-image img{width:100%;height:auto;max-height:390px;object-fit:contain;display:block;object-position:center}
+.home .landing-institutional .chief-portrait figcaption,.connected-institutional .chief-portrait figcaption{border:0;background:transparent;color:#fff;width:100%;padding:18px 0 0;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
+.landing-institutional .chief-portrait figcaption strong{font-size:clamp(13px,1.3vw,20px);color:#f0d397;line-height:1.3}
+.landing-institutional .chief-portrait figcaption>span:last-child{font-size:13px;color:#e6efe7}
+.hero-chief-message{min-width:0;align-self:center;padding-left:clamp(10px,1vw,20px);border-left:1px solid #d6b77a55}
+.hero-chief-message .chief-message-body h2{font-family:Georgia,serif;text-align:center;color:#f6e3b8;font-size:clamp(25px,2.4vw,38px);line-height:1.15}
+.hero-chief-message .chief-message-rule{margin:13px auto 19px}
+.hero-chief-message .chief-message-review{color:#f2d99f!important;font-size:12px;text-align:center;margin:0 0 15px}
+.hero-chief-message .chief-message-text p{color:#f2f6f0;font-size:clamp(14px,1.05vw,16px);line-height:1.73;text-align:justify;margin:0 0 13px;hyphens:auto;overflow-wrap:break-word}
+.hero-chief-message .chief-message-text p:last-child{margin-bottom:0}
+.hero-chief-message .actions{justify-content:center}
+.hero-chief-message .actions .btn{background:#e6cb91;color:#123e2e}
+.connected-institutional{container-type:inline-size}
+.connected-home-services>.actions{margin-bottom:15px}
+.home-footer{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px clamp(16px,4vw,75px) 28px;background:#113a2d;color:#e5f0e8}
+.home-footer .brand{font-size:15px}
+.home-footer .footer-location{display:block;text-align:center}
+.home-footer .footer-location p{margin:0 0 3px;font-size:13px;color:#e4eee7}
+.home-footer>small{font-size:12px;font-weight:600;color:#d8e5dc}
+.whatsapp-float{position:fixed;right:18px;bottom:18px;z-index:80;display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border-radius:30px;color:#fff;background:#168343;font-size:14px;font-weight:750;box-shadow:0 4px 18px #102c2452;border:1px solid #ffffff80}
+.whatsapp-float:hover,.whatsapp-float:focus-visible{background:#0f6936;color:#fff;text-decoration:none}
+.whatsapp-float span:first-child{font-size:20px;line-height:1}
+.home .home-footer{padding-bottom:76px}
+@media(min-width:1021px){.home .home-footer{padding-bottom:28px;padding-right:165px}}
+@media(max-width:1020px){.home .landing-institutional .hero{grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:28px}.home .hero-chief-message{grid-column:1/-1;padding:24px 0 0;border-left:0;border-top:1px solid #d6b77a55}.home .hero-chief-message .chief-message-text{max-width:760px;margin:auto}}
+@container (max-width:920px){.connected-institutional .landing-institutional .hero{grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:24px}.connected-institutional .hero-chief-message{grid-column:1/-1;padding:22px 0 0;border-left:0;border-top:1px solid #d6b77a55}}
+@media(max-width:620px){.home .landing-institutional{padding:12px}.home .landing-institutional .hero,.connected-institutional .landing-institutional .hero{display:flex;flex-direction:column;align-items:stretch;padding:24px 20px;gap:24px}.home .landing-institutional .hero h1,.connected-institutional .hero h1{font-size:clamp(38px,10vw,54px)}.home .landing-institutional .chief-portrait,.connected-institutional .chief-portrait{max-width:255px;align-self:center}.home .landing-institutional .chief-image img,.connected-institutional .chief-image img{max-height:300px}.hero-chief-message{padding:22px 0 0;border-left:0;border-top:1px solid #d6b77a55}.home-footer{flex-direction:column;text-align:center;gap:14px}.home-footer .brand{text-align:left}.whatsapp-float{right:12px;bottom:12px;padding:10px 13px}.top .brand-seal{width:35px;height:35px;flex-basis:35px}.public-head .brand-seal{width:48px;height:48px;flex-basis:48px}}
+@media print{
+ body:not(.population)>.print-letterhead{display:flex!important;align-items:center;gap:12pt;border-bottom:1.5pt solid #194d3a;margin:0 0 14pt;padding:0 0 8pt;color:#194d3a;break-after:avoid}
+ .print-letterhead .brand-seal{width:48pt;height:48pt;flex:0 0 48pt;padding:0;background:transparent}
+ .print-letterhead strong,.print-letterhead span{display:block}.print-letterhead strong{font-size:14pt}.print-letterhead span{font-size:9pt}
+ .public-head,.whatsapp-float,.login-dialog{display:none!important}
+ body.population>.print-letterhead{display:none!important}
+ .book-cover .brand-seal{width:85pt;height:85pt}
+}
+@media screen and (max-width:1020px){.home-footer{padding-bottom:76px}}
+@media screen and (min-width:1021px){.shell .home-footer{padding-right:165px}}

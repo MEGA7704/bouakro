@@ -626,7 +626,7 @@ test('V1.4.0 : tableau de bord, registre paginé, sections spécifiques, vue du 
  const csv=await req('/admin/population?export=csv&q=Recensé+V140',admin);assert.equal(csv.status,200);assert.match(csv.headers.get('content-type'),/text\/csv/);assert.match(await csv.text(),/Recensé V140/);
  assert.equal((await req('/admin/population?export=csv')).status,401);
  assert.equal((await req('/admin/vue-village',admin,{csrf:a,presentation:'Présentation V140',limites:'Limites déclaratives'})).status,303);
- assert.match(await (await req('/vue-village')).text(),/Présentation V140/);assert.match(await (await req('/')).text(),/Présentation V140/);
+ assert.match(await (await req('/vue-village')).text(),/Présentation V140/);assert.doesNotMatch(await (await req('/')).text(),/Présentation V140/);
  const infra=await req('/admin/infrastructures/nouveau',admin,{csrf:a,title:'Pompe V140',category:'Pompe hydraulique',status:'Fonctionnelle',meta_gps:'7.7, -5.1',meta_capacite:'1000 litres'});assert.equal(infra.status,303);
  assert.match(await (await req(infra.headers.get('location'),admin)).text(),/1000 litres/);
  const report=await req('/admin/rapports?type=infrastructures&export=csv',admin);assert.equal(report.status,200);assert.match(await report.text(),/Pompe V140/);
@@ -708,7 +708,7 @@ test('V1.4.2 : accueil épuré, dialogue de connexion, onglets et réouverture s
  db.exec('DELETE FROM bk_rate');
  const home=await req('/'),body=await home.text();assert.equal(home.status,200);
  assert.match(body,/<dialog id="login-dialog" class="login-dialog" aria-labelledby="login-title">/);
- assert.equal((body.match(/data-login-open/g)||[]).length,2);
+ assert.equal((body.match(/data-login-open/g)||[]).length,1);
  assert.match(body,/<div id="login-panel-admin" role="tabpanel" aria-labelledby="login-tab-admin" hidden>/);
  assert.match(body,/<div id="login-panel-population" role="tabpanel" aria-labelledby="login-tab-population">/);
  assert.ok(body.indexOf('</main>')<body.indexOf('<dialog'));
@@ -741,4 +741,21 @@ test('V1.4.3 : mot du chef visible, publication administrative et texte sécuris
  const pub=await req('/');const markup=await pub.text();assert.match(markup,/Bienvenue aux filles et fils de Bouakro/);assert.match(markup,/&lt;script&gt;test&lt;\/script&gt;/);assert.doesNotMatch(markup,/<script>test<\/script>/);assert.doesNotMatch(markup,/Proposition de message, à valider/);
  const privateHome=await req('/',admin);assert.match(await privateHome.text(),/Modifier le mot du chef/);
  assert.equal(db.prepare("SELECT value FROM bk_settings WHERE key='bk:public:chief-message'").get().value,message);
+});
+
+test('V1.4.4 : bannière trois colonnes, logo, accès préservés et impressions',async()=>{
+ db.exec('DELETE FROM bk_rate');
+ const guest=await (await req('/')).text();
+ assert.match(guest,/class="hero-content"/);assert.match(guest,/class="chief-portrait"/);assert.match(guest,/class="hero-chief-message"/);
+ assert.doesNotMatch(guest,/hero-actions|village-highlights|Actualités et initiatives/);
+ assert.match(guest,/class="nav-census" href="\/recensement"/);assert.match(guest,/data-login-open/);
+ assert.match(guest,/href="https:\/\/wa.me\/2250777041790"/);
+ assert.match(guest,/class="home-footer"/);assert.match(guest,/© BOUAKRO DIGITAL/);
+ assert.match(guest,/class="print-letterhead"[^>]*><img[^>]+src="\/logo-bouakro.png"/);
+ const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
+ const report=await (await req('/admin/rapports',admin)).text();
+ assert.match(report,/class="print-letterhead"[^>]*><img[^>]+src="\/logo-bouakro.png"/);
+ const census=await (await req('/recensement')).text();assert.match(census,/class="print-letterhead"/);
+ const rules=JSON.parse(fs.readFileSync(new URL('../public/_routes.json',import.meta.url),'utf8'));assert.ok(rules.exclude.includes('/logo-bouakro.png'));
+ assert.ok(fs.statSync(new URL('../public/logo-bouakro.png',import.meta.url)).size>0);
 });
