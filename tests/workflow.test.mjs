@@ -788,7 +788,7 @@ test('V1.4.6 : portrait transparent unique et colonnes non encadrées',async()=>
 
 test('V1.4.8 : maquette institutionnelle compacte, assets originaux et WhatsApp flottant',async()=>{
  const markup=await (await req('/')).text();
- assert.match(markup,/href="\/style\.css\?v=1\.4\.10"/);
+ assert.match(markup,/href="\/style\.css\?v=1\.4\.11"/);
  assert.match(markup,/<\/footer><a class="whatsapp-float no-print" href="https:\/\/wa\.me\/2250777041790"/);
  assert.equal((markup.match(/href="https:\/\/wa\.me\/2250777041790"/g)||[]).length,1);
  assert.match(markup,/src="\/logo-bouakro\.png"/);
@@ -826,4 +826,13 @@ test('V1.4.10 : histoire et nouvelles dans le menu public, double titre du chef'
  }finally{db.prepare('DELETE FROM bk_records WHERE id IN (?,?)').run(pub,priv)}
  const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
  assert.doesNotMatch(await (await req('/',admin)).text(),/class="nav-public-link"/);
+});
+
+test('V1.4.11 : portrait réduit en fonction de la hauteur et trois colonnes sur ordinateur',()=>{
+ const css=fs.readFileSync(new URL('../public/style.css',import.meta.url),'utf8').split('/* V1.4.11')[1];
+ assert.match(css,/max-height:min\(42vh,420px\)/);
+ assert.match(css,/min-width:960px\) and \(orientation:landscape\)/);
+ assert.match(css,/calc\(100vh - 300px\)/);
+ assert.match(css,/max-height:280px/);
+ assert.doesNotMatch(css,/overflow(?:-y)?:\s*hidden/);
 });

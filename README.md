@@ -348,3 +348,9 @@ Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du 
 - Le portrait affiche dans l’ordre : KOUAKOU AMANI DENIS ; Chef de terre de Diabo ; Chef du village de Bouakro. Les titres figurent également dans l'aperçu administratif.
 - Les menus des utilisateurs connectés et les règles de consultation existantes sont conservés.
 - Aucun changement D1/KV/R2 ni migration SQL. Déployer uniquement le dossier public dans le projet Pages existant.
+
+## V1.4.11 — Accueil compact selon la hauteur de l'écran
+- Le portrait de l’accueil public est réduit : maximum de 42 % de la hauteur de la fenêtre, plafonné à 420 px et ajusté aux fenêtres basses. Le fichier d'image d'origine et les proportions sont conservés.
+- Sur écran horizontal de 960 px de largeur ou plus, les trois colonnes, l'en-tête, les frises et le pied de page sont dimensionnés pour limiter le défilement. La hauteur reste naturelle pour ne jamais masquer le mot du chef, notamment si son texte est long ou zoomé.
+- Les téléphones conservent leur mise en page verticale et le défilement nécessaire. Le portrait ne dépasse pas 280 px sur petits écrans.
+- Les menus et titres V1.4.10 sont inchangés. Aucune migration ni modification D1/KV/R2.

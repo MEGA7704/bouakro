@@ -1086,3 +1086,79 @@ aside .brand-seal,.home-footer .brand-seal{padding:4px;background:#fff}
     min-width:0;
   }
 }
+
+/* V1.4.11 — Portrait réduit et accueil public adapté à la hauteur utile. */
+@media screen {
+  .home .landing-institutional .chief-image img {
+    max-height:min(42vh,420px);
+    max-width:100%;
+    width:auto;
+    height:auto;
+    object-fit:contain;
+  }
+  .home .landing-institutional .chief-portrait figcaption {
+    padding-top:8px;
+    gap:2px;
+  }
+  /* Sur écran horizontal, les trois colonnes restent côte à côte.
+     Le contenu peut toujours s'étendre si le message est exceptionnellement
+     long ou si l'utilisateur agrandit les caractères. */
+  @media(min-width:960px) and (orientation:landscape) {
+    .home .public-head {
+      min-height:70px;
+      padding-block:8px;
+    }
+    .home .welcome-band {
+      min-height:34px;
+      padding-block:7px;
+    }
+    .home .landing-institutional .hero {
+      display:grid;
+      grid-template-columns:minmax(0,1.01fr) minmax(0,.94fr) minmax(0,1.46fr);
+      gap:clamp(16px,2vw,36px);
+      padding:clamp(25px,4vh,44px) clamp(24px,3vw,58px);
+      min-height:0;
+    }
+    .home .landing-institutional .hero-chief-message {
+      grid-column:auto;
+    }
+    .home .landing-institutional .hero::before,
+    .home .landing-institutional .hero::after {
+      height:16px;
+      background-size:16px 16px;
+    }
+    .home .landing-institutional .hero::before {top:6px}
+    .home .landing-institutional .hero::after {bottom:6px}
+    .home .landing-institutional .hero h1 {
+      font-size:clamp(38px,4.5vw,78px);
+    }
+    .home .landing-institutional .chief-image img {
+      max-height:min(42vh,420px,max(120px,calc(100vh - 300px)));
+    }
+    .home .home-footer {
+      grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) auto;
+      min-height:80px;
+      padding:12px max(165px,3vw) 12px clamp(18px,4vw,75px);
+      gap:clamp(12px,1.5vw,32px);
+    }
+    .home .home-footer>small {justify-self:end}
+    .home .home-footer .brand-seal {
+      width:48px;
+      height:48px;
+      flex-basis:48px;
+    }
+  }
+  @media(min-width:960px) and (orientation:landscape) and (max-height:760px) {
+    .home .landing-institutional .hero-chief-message .chief-message-text p {
+      line-height:1.55;
+      margin-bottom:9px;
+    }
+    .home .landing-institutional .hero-chief-message .chief-message-text p:last-child {margin-bottom:0}
+    .home .landing-institutional .hero-chief-message .chief-message-rule {margin:12px auto 15px}
+    .home .landing-institutional .hero-rule {margin:15px auto 18px}
+    .home .landing-institutional .hero h1 {margin-bottom:16px}
+  }
+  @media(max-width:620px) {
+    .home .landing-institutional .chief-image img {max-height:280px}
+  }
+}
