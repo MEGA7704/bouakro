@@ -342,3 +342,9 @@ Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du 
 - Les deux raccourcis sont réservés à l’accueil des visiteurs non connectés ; les espaces connectés et leurs accès existants sont conservés.
 - Les pages de consultation publique restent accessibles sans compte. Les règles relatives aux publications privées et à la consultation des détails sont inchangées.
 - Aucune migration SQL ni modification des bindings. Déployer le dossier public sur le projet Cloudflare Pages existant.
+
+## V1.4.10 — Menu public et titres du chef
+- Les boutons « Histoire de Diabo » (/histoire) et « Nouvelles du village » (/evenements) sont déplacés dans le menu principal public, également affiché sur les pages publiques pour les visiteurs non connectés. Les deux boutons ne figurent plus dans la bannière.
+- Le portrait affiche dans l’ordre : KOUAKOU AMANI DENIS ; Chef de terre de Diabo ; Chef du village de Bouakro. Les titres figurent également dans l'aperçu administratif.
+- Les menus des utilisateurs connectés et les règles de consultation existantes sont conservés.
+- Aucun changement D1/KV/R2 ni migration SQL. Déployer uniquement le dossier public dans le projet Pages existant.

@@ -135,3 +135,6 @@ Test dédié au mot du chef : visibilité publique et connectée, accès adminis
 
 ## V1.4.9
 31 tests automatisés réussis sous Node.js 24 : vérification des deux boutons et de leurs positions dans le HTML, de l’absence des raccourcis dans les accueils connectés, du statut HTTP 200 des deux pages publiques sans connexion et de la protection des événements privés. Vérification visuelle réelle à effectuer après déploiement.
+
+## V1.4.10
+31 tests automatisés réussis : les deux accès sans connexion figurent dans le menu public, sans duplication dans la bannière ; les deux titres sont présents dans l’ordre demandé. Les tests de confidentialité des publications et de sessions restent validés. Le rendu visuel définitif et le site en production restent à vérifier après déploiement.

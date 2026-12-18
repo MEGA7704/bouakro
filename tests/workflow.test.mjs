@@ -689,7 +689,7 @@ test('V1.4.1 : accueil invité et connecté, menu adapté au rôle, retour du re
  const member=db.prepare('SELECT id FROM bk_members WHERE family_id=?').get(fam);
  const pop=ck(await req('/login','',{mode:'population',head:refForTest(member.id),code})),p=await csrf('/population/dashboard',pop);
  const home=await req('/',pop);assert.equal(home.status,200);assert.equal(home.headers.get('set-cookie'),null);
- const ph=await home.text();assert.match(ph,/href="\/population\/dashboard"/);assert.match(ph,/href="\/population\/mes-informations"/);assert.match(ph,/href="\/population\/assistance"/);assert.match(ph,/href="\/histoire"/);assert.match(ph,/action="\/logout"/);assert.doesNotMatch(ph,/href="\/admin\/|action="\/login"/);assert.doesNotMatch(ph,/class="btn public-home-link"/);
+ const ph=await home.text();assert.match(ph,/href="\/population\/dashboard"/);assert.match(ph,/href="\/population\/mes-informations"/);assert.match(ph,/href="\/population\/assistance"/);assert.match(ph,/href="\/histoire"/);assert.match(ph,/action="\/logout"/);assert.doesNotMatch(ph,/href="\/admin\/|action="\/login"/);assert.doesNotMatch(ph,/class="nav-public-link"/);
  assert.match(await (await req('/population/dashboard',pop)).text(),/href="\/">Accueil</);
  const privateCensus=await req('/recensement',pop);assert.equal(privateCensus.status,200);assert.match(await privateCensus.text(),/href="\/">Accueil</);
  assert.match(await (await req('/histoire',pop)).text(),/action="\/logout"/);
@@ -788,7 +788,7 @@ test('V1.4.6 : portrait transparent unique et colonnes non encadrées',async()=>
 
 test('V1.4.8 : maquette institutionnelle compacte, assets originaux et WhatsApp flottant',async()=>{
  const markup=await (await req('/')).text();
- assert.match(markup,/href="\/style\.css\?v=1\.4\.9"/);
+ assert.match(markup,/href="\/style\.css\?v=1\.4\.10"/);
  assert.match(markup,/<\/footer><a class="whatsapp-float no-print" href="https:\/\/wa\.me\/2250777041790"/);
  assert.equal((markup.match(/href="https:\/\/wa\.me\/2250777041790"/g)||[]).length,1);
  assert.match(markup,/src="\/logo-bouakro\.png"/);
@@ -805,13 +805,17 @@ test('V1.4.8 : maquette institutionnelle compacte, assets originaux et WhatsApp 
  assert.match(css,/font-size:clamp\(38px,4\.5vw,78px\)/);
 });
 
-test('V1.4.9 : histoire et nouvelles sur l’accueil public uniquement, accès sans connexion',async()=>{
+test('V1.4.10 : histoire et nouvelles dans le menu public, double titre du chef',async()=>{
  db.exec('DELETE FROM bk_rate');
  const guest=await req('/');assert.equal(guest.status,200);
  const markup=await guest.text();
- assert.match(markup,/<p class="hero-tagline">Notre village, notre histoire, notre avenir\.<\/p><div class="public-home-shortcut"><a class="btn public-home-link" href="\/histoire">Histoire de Diabo<\/a><\/div>/);
- assert.match(markup,/<section class="hero-chief-message"[\s\S]*<div class="chief-message-text">[\s\S]*<div class="public-home-shortcut"><a class="btn public-home-link" href="\/evenements">Nouvelles du village<\/a><\/div><\/section>/);
- assert.equal((markup.match(/class="btn public-home-link"/g)||[]).length,2);
+ const nav=markup.match(/<nav aria-label="Navigation publique">([\s\S]*?)<\/nav>/)[1];
+ assert.match(nav,/<a class="nav-public-link" href="\/histoire">Histoire de Diabo<\/a>/);
+ assert.match(nav,/<a class="nav-public-link" href="\/evenements">Nouvelles du village<\/a>/);
+ assert.equal((markup.match(/class="nav-public-link"/g)||[]).length,2);
+ const hero=markup.match(/<section class="hero"[\s\S]*?<\/main>/)[0];
+ assert.doesNotMatch(hero,/public-home-shortcut|nav-public-link/);
+ assert.match(hero,/<figcaption><strong>KOUAKOU AMANI DENIS<\/strong><span class="chief-land-title">Chef de terre de Diabo<\/span><span>Chef du village de Bouakro<\/span><\/figcaption>/);
  for(const path of ['/histoire','/evenements']){
    const response=await req(path);assert.equal(response.status,200);assert.equal(response.headers.get('location'),null);
  }
@@ -821,5 +825,5 @@ test('V1.4.9 : histoire et nouvelles sur l’accueil public uniquement, accès s
    const news=await (await req('/evenements')).text();assert.match(news,/EVENEMENT PUBLIC V149/);assert.doesNotMatch(news,/EVENEMENT PRIVE V149/);
  }finally{db.prepare('DELETE FROM bk_records WHERE id IN (?,?)').run(pub,priv)}
  const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
- assert.doesNotMatch(await (await req('/',admin)).text(),/class="btn public-home-link"/);
+ assert.doesNotMatch(await (await req('/',admin)).text(),/class="nav-public-link"/);
 });

@@ -1046,39 +1046,43 @@ aside .brand-seal,.home-footer .brand-seal{padding:4px;background:#fff}
   }
 }
 
-/* V1.4.9 — Accès publics à l’histoire et aux nouvelles du village. */
-.home .landing-institutional .public-home-shortcut {
-  display:flex;
-  justify-content:center;
-  width:100%;
-  margin:20px auto 0;
-}
-.home .landing-institutional .public-home-link {
-  display:flex;
-  justify-content:center;
+/* V1.4.10 — Accès publics dans le menu principal et double titre du chef. */
+.public-head nav .nav-public-link {
+  display:inline-flex;
   align-items:center;
-  width:min(100%,300px);
-  min-height:42px;
-  padding:9px 16px;
-  color:#123a2b;
+  justify-content:center;
+  padding:10px 16px;
+  border-radius:9px;
+  border:1px solid #c8ac72;
   background:#edcf93;
-  border:1px solid #e2be75;
-  border-radius:7px;
-  font-size:14px;
+  color:#123a2b;
+  font-size:15px;
+  line-height:1.4;
   font-weight:700;
   text-align:center;
   text-decoration:none;
-  line-height:1.4;
 }
-.home .landing-institutional .public-home-link:hover {
-  color:#123a2b;
+.home .public-head nav .nav-public-link {
+  font-family:Georgia,'Times New Roman',serif;
+}
+.public-head nav .nav-public-link:hover {
   background:#f6e1b3;
+  color:#123a2b;
 }
-.home .landing-institutional .public-home-link:focus-visible {
-  outline:2px solid #fff8e3;
+.public-head nav .nav-public-link:focus-visible {
+  outline:2px solid #176047;
   outline-offset:3px;
 }
+.landing-institutional .chief-portrait figcaption .chief-land-title {
+  font-size:13px;
+  line-height:1.4;
+  color:#fffdf7;
+}
 @media(max-width:620px) {
-  .home .landing-institutional .public-home-shortcut {margin-top:17px}
-  .home .landing-institutional .public-home-link {font-size:13px}
+  .public-head nav .nav-public-link {
+    min-height:40px;
+    padding:8px 10px;
+    font-size:12px;
+    min-width:0;
+  }
 }
