@@ -382,3 +382,9 @@ Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du 
 - La grille adapte le nombre de colonnes à la largeur disponible : pas de défilement horizontal ni de zone de menu défilante. Le contenu de la page conserve son défilement normal. Le groupe courant est mis en évidence.
 - Accueil est absent lorsque l'utilisateur est déjà sur l'accueil ; ailleurs, il est accessible dans la barre. Aucun changement du menu public ni des autorisations.
 - Les références CSS et JS sont versionnées. Aucun changement de D1/KV/R2 ni migration.
+
+## V1.4.17 — Menu horizontal intégré à l’en-tête
+- La disposition de référence est reprise dans les espaces connectés : logo et nom à gauche, barre de groupes vert forêt au centre, déconnexion à droite. Les boutons et sous-menus présentent des coins arrondis.
+- À partir de 1100 px, la navigation est organisée en une seule ligne de groupes. Sur les petits écrans, elle se dispose sous l'identité et la déconnexion, sans défilement horizontal.
+- Le libellé du compte reste disponible aux technologies d’assistance mais n'encombre plus visuellement l'en-tête. Le choix des groupes, les destinations et autorisations sont conservés.
+- Aucune modification des bases ni migration SQL.

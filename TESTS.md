@@ -156,3 +156,6 @@ Test dédié au mot du chef : visibilité publique et connectée, accès adminis
 
 ## V1.4.16
 35 tests réussis : absence du menu latéral, présence des six groupes et 30 destinations administratives uniques et des trois groupes et 13 destinations Population, contrôle d'accès existant, lien Accueil et groupe actif. Syntaxe Worker/client validée. Les interactions et la disposition dans un navigateur réel restent à vérifier après déploiement.
+
+## V1.4.17
+36 tests réussis, dont vérification de l'ordre logo/menu/déconnexion dans un même en-tête, styles adaptatifs et arrondis, regroupements et droits d'accès existants. Rendu réel et interactions visuelles à vérifier après déploiement.

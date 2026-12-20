@@ -788,7 +788,7 @@ test('V1.4.6 : portrait transparent unique et colonnes non encadrées',async()=>
 
 test('V1.4.8 : maquette institutionnelle compacte, assets originaux et WhatsApp flottant',async()=>{
  const markup=await (await req('/')).text();
- assert.match(markup,/href="\/style\.css\?v=1\.4\.16"/);
+ assert.match(markup,/href="\/style\.css\?v=1\.4\.17"/);
  assert.match(markup,/<\/footer><a class="whatsapp-float no-print" href="https:\/\/wa\.me\/2250777041790"/);
  assert.equal((markup.match(/href="https:\/\/wa\.me\/2250777041790"/g)||[]).length,1);
  assert.match(markup,/src="\/logo-bouakro\.png"/);
@@ -829,7 +829,7 @@ test('V1.4.10 : histoire et nouvelles dans le menu public, double titre du chef'
 });
 
 test('V1.4.11 : portrait réduit en fonction de la hauteur et trois colonnes sur ordinateur',()=>{
- const css=fs.readFileSync(new URL('../public/style.css',import.meta.url),'utf8').split('/* V1.4.11')[1];
+ const css=fs.readFileSync(new URL('../public/style.css',import.meta.url),'utf8').split('/* V1.4.11')[1].split('/* V1.4.12')[0];
  assert.match(css,/max-height:min\(42vh,420px\)/);
  assert.match(css,/min-width:960px\) and \(orientation:landscape\)/);
  assert.match(css,/calc\(100vh - 300px\)/);
@@ -875,4 +875,19 @@ test('V1.4.16 : navigation horizontale, tous les modules regroupés sans doublon
  const home=await (await req('/',admin)).text();assert.doesNotMatch(home,/class="portal-nav-home"/);
  const css=fs.readFileSync(new URL('../public/style.css',import.meta.url),'utf8').split('/* V1.4.16')[1];assert.match(css,/grid-template-columns:repeat\(auto-fit/);assert.doesNotMatch(css,/overflow-x:\s*(auto|scroll)/);
  const js=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');assert.match(js,/other\.open=false/);assert.match(js,/open\.querySelector\('summary'\)\?\.focus\(\)/);
+});
+
+test('V1.4.17 : logo, menu horizontal et déconnexion dans le même en-tête',async()=>{
+ db.exec('DELETE FROM bk_rate');
+ const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
+ const markup=await (await req('/',admin)).text();
+ const header=markup.match(/<header class="top">([\s\S]*?)<\/header>/)[1];
+ const brand=header.indexOf('class="brand"'),nav=header.indexOf('class="portal-nav"'),account=header.indexOf('action="/logout"');
+ assert.ok(brand>=0&&nav>brand&&account>nav);
+ assert.equal((header.match(/<details class="portal-nav-group/g)||[]).length,6);
+ assert.doesNotMatch(markup.slice(markup.indexOf('</header>')),/<nav class="portal-nav"/);
+ const css=fs.readFileSync(new URL('../public/style.css',import.meta.url),'utf8').split('/* V1.4.17')[1];
+ assert.match(css,/grid-template-areas:"brand navigation account"/);
+ assert.match(css,/grid-auto-flow:column/);
+ assert.match(css,/border-radius:14px/);
 });
