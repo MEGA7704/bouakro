@@ -14,9 +14,9 @@ const base={sex:'Masculin',residence:'Bouakro',declarant_type:'Pour moi-même',c
 const submit=async(fields,docs=[])=>{const r=await req('/recensement');assert.equal(r.status,200);const form=new FormData();for(const [k,v] of Object.entries({...base,...fields,census_csrf:token(await r.text(),'census_csrf')})){if(Array.isArray(v)){for(const x of v)form.append(k,x)}else form.set(k,v);}for(const [name,v] of docs)form.append('documents',new Blob([v]),name);const out=await req('/recensement',ck(r),form);assert.equal(out.status,200,await out.clone().text());assert.match(await out.text(),/Dossier transmis/);return db.prepare('SELECT * FROM bk_census WHERE name=?').get(fields.name||fields.surname+' '+fields.given_names)};
 const trackingRef=row=>'REC-'+row.id.slice(0,12).toUpperCase();
 const track=async(reference)=>{
- const page=await req('/recensement');const markup=await page.text();
- assert.match(markup,/Suivre mon recensement/);
- return req('/recensement',ck(page),{census_csrf:token(markup,'census_csrf'),census_action:'track',reference});
+ const page=await req('/recensement/suivi');const markup=await page.text();
+ assert.match(markup,/Vérifier l’état de mon recensement/);
+ return req('/recensement/suivi',ck(page),{census_csrf:token(markup,'census_csrf'),census_action:'track',reference});
 };
 const decisions=(row,values={})=>Object.fromEntries([...Object.keys(JSON.parse(row.data)),...db.prepare('SELECT id FROM bk_census_files WHERE census_id=?').all(row.id).map(x=>'file_'+x.id)].map(k=>['decision_'+k,values[k]||'approved']));
 test('Recensement public, contrôle par champ, documents privés, nouvelle famille, liens automatiques, refus, fusion et migration',async()=>{
@@ -100,9 +100,9 @@ test('Suivi public : ancien numéro, confidentialité, référence inconnue ou a
  const missing=await track('REC-ffffffffffff');assert.equal(missing.status,404);assert.match(await missing.text(),/Impossible de retrouver/);
  insert.run(p+'1'.repeat(52),'Autre nom confidentiel','Autre chef','{}');
  const collision=await track('REC-'+p);assert.equal(collision.status,404);assert.doesNotMatch(await collision.text(),/Autre nom confidentiel/);
- const page=await req('/recensement');const t=token(await page.text(),'census_csrf');
- assert.equal((await req('/recensement','',{census_action:'track',reference:'REC-'+p,census_csrf:t})).status,403);
- assert.equal((await req('/recensement',ck(page),{census_action:'track',reference:'REC-'+p,census_csrf:t},'https://evil.example')).status,403);
+ const page=await req('/recensement/suivi');const t=token(await page.text(),'census_csrf');
+ assert.equal((await req('/recensement/suivi','',{census_action:'track',reference:'REC-'+p,census_csrf:t})).status,403);
+ assert.equal((await req('/recensement/suivi',ck(page),{census_action:'track',reference:'REC-'+p,census_csrf:t},'https://evil.example')).status,403);
  const deposits=db.prepare("SELECT attempts FROM bk_rate WHERE key LIKE 'census:%' AND key NOT LIKE 'census:track:%'").all();
  db.prepare("UPDATE bk_rate SET attempts=30 WHERE key LIKE 'census:track:%'").run();
  const limited=await track('REC-'+p);assert.equal(limited.status,429);assert.match(await limited.text(),/Trop de vérifications/);
@@ -205,4 +205,27 @@ test('Présentation du recensement : 15 rubriques navigables, grille et champs c
  assert.match(html,/data-census-condition="cmu" data-census-value="Oui" hidden/);
  assert.equal((html.match(/name="surname"/g)||[]).length,1);
  assert.equal((html.match(/name="given_names"/g)||[]).length,1);
+});
+
+test('V1.4.12 : bannière centrée, suivi indépendant et compatibilité de l’ancien envoi',async()=>{
+ db.exec("DELETE FROM bk_rate WHERE key LIKE 'census:track:%'");
+ const entry=await req('/recensement');assert.equal(entry.status,200);
+ const form=await entry.text();
+ assert.match(form,/<div class="census-banner"><p class="eyebrow">Village de Bouakro · Commune de Diabo<\/p><h1>FICHE INDIVIDUELLE DE RECENSEMENT DE LA POPULATION<\/h1><p>Remplissez une fiche par personne\. Le service est gratuit<\/p>/);
+ assert.match(form,/<a class="btn census-banner-follow" href="\/recensement\/suivi">Suivre mon recensement<\/a>/);
+ assert.doesNotMatch(form,/class="census-track-form"|name="reference"|et ne nécessite pas de compte/);
+ const follow=await req('/recensement/suivi',ck(entry));assert.equal(follow.status,200);
+ const tracking=await follow.text();
+ assert.match(tracking,/<h1>Vérifier l’état de mon recensement<\/h1>/);
+ assert.match(tracking,/action="\/recensement\/suivi" class="census-track-form"/);
+ assert.doesNotMatch(tracking,/name="census_version"|census-section-1/);
+ const csrf=token(tracking,'census_csrf');
+ assert.equal(csrf,token(form,'census_csrf'));
+ const count=db.prepare('SELECT count(*) n FROM bk_census').get().n;
+ const invalid=await req('/recensement/suivi',ck(follow),{census_csrf:csrf,name:'Ne pas enregistrer',consent:'1'});assert.equal(invalid.status,400);
+ assert.equal(db.prepare('SELECT count(*) n FROM bk_census').get().n,count);
+ const legacy=await req('/recensement',ck(follow),{census_csrf:csrf,census_action:'track',reference:'REC-123'});
+ assert.equal(legacy.status,400);assert.match(await legacy.text(),/action="\/recensement\/suivi"/);
+ const css=fs.readFileSync(new URL('../public/style.css',import.meta.url),'utf8');
+ assert.match(css,/\.census-page \.census-banner\s*\{\s*text-align:center/);
 });

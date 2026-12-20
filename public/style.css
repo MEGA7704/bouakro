@@ -1162,3 +1162,43 @@ aside .brand-seal,.home-footer .brand-seal{padding:4px;background:#fff}
     .home .landing-institutional .chief-image img {max-height:280px}
   }
 }
+
+/* V1.4.12 — Bannière du recensement centrée et page de suivi indépendante. */
+.census-page .census-banner {
+  text-align:center;
+}
+.census-page .census-banner h1 {
+  margin:0 auto 10px;
+}
+.census-page .census-banner>p:not(.eyebrow) {
+  color:#e5eee7;
+  max-width:760px;
+  margin:0 auto;
+  line-height:1.6;
+  font-size:14px;
+}
+.census-banner-actions {
+  display:flex;
+  justify-content:center;
+  margin-top:18px;
+}
+.census-banner .census-banner-follow {
+  background:#edcf93;
+  color:#123a2b;
+  border:1px solid #e0bb72;
+  padding:10px 20px;
+  font-size:14px;
+  font-weight:700;
+  min-height:42px;
+  text-align:center;
+  text-decoration:none;
+}
+.census-banner .census-banner-follow:hover {background:#f6e1b3;color:#123a2b}
+.census-banner .census-banner-follow:focus-visible {outline:2px solid #fff;outline-offset:3px}
+.census-tracking-page {max-width:900px;margin-top:28px}
+.census-tracking-page .census-track-head h1 {font-size:clamp(22px,3vw,30px);line-height:1.2;margin:0 0 10px;color:var(--dark)}
+.census-tracking-page .census-tracking-actions {justify-content:center;flex-wrap:wrap}
+@media(max-width:620px) {
+  .census-banner .census-banner-follow {width:100%;max-width:300px}
+  .census-tracking-page {margin-top:16px}
+}

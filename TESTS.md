@@ -141,3 +141,6 @@ Test dédié au mot du chef : visibilité publique et connectée, accès adminis
 
 ## V1.4.11
 32 tests automatisés réussis : syntaxe Worker, régressions existantes, vérification des limites de hauteur du portrait et des règles adaptatives. Aucun test de rendu navigateur local : le binaire Chromium est indisponible. Vérifier l'absence de défilement sur les dimensions de fenêtre réellement utilisées après déploiement.
+
+## V1.4.12
+33 tests réussis : séparation du formulaire et du suivi, lien de bannière, consultation publique de la nouvelle route, conservation du jeton de formulaire, refus d'une référence invalide, compatibilité de l'ancien POST de suivi, conservation du nombre de dossiers et protections précédentes. Rendu visuel et production non vérifiés.

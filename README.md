@@ -354,3 +354,10 @@ Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du 
 - Sur écran horizontal de 960 px de largeur ou plus, les trois colonnes, l'en-tête, les frises et le pied de page sont dimensionnés pour limiter le défilement. La hauteur reste naturelle pour ne jamais masquer le mot du chef, notamment si son texte est long ou zoomé.
 - Les téléphones conservent leur mise en page verticale et le défilement nécessaire. Le portrait ne dépasse pas 280 px sur petits écrans.
 - Les menus et titres V1.4.10 sont inchangés. Aucune migration ni modification D1/KV/R2.
+
+## V1.4.12 — Recensement et suivi indépendant
+- Les trois textes de la bannière de /recensement sont centrés ; la phrase de présentation devient « Remplissez une fiche par personne. Le service est gratuit ».
+- Le bouton « Suivre mon recensement » est placé dans la bannière et mène à /recensement/suivi. Le formulaire de recherche n'est plus intégré à la fiche individuelle.
+- La nouvelle page permet de vérifier l'état d'un dossier avec le numéro REC existant, sans compte. La confirmation de dépôt renvoie aussi vers cette page.
+- La protection CSRF, la limitation des recherches et la confidentialité restent en vigueur. Les anciens formulaires de suivi ouverts avant la mise à jour restent compatibles lors de leur envoi.
+- Aucun changement du schéma ni des bindings D1/KV/R2. Aucune migration.

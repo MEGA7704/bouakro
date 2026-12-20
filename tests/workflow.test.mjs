@@ -651,8 +651,8 @@ test('V1.4.0 : tableau de bord, registre paginé, sections spécifiques, vue du 
  const d=db.prepare("SELECT * FROM bk_census WHERE name='Dossier Complément V140'").get();
  assert.equal((await req('/admin/recensements/'+d.id,admin,{csrf:a,action:'complement',note:'Motif privé V140'})).status,303);
  assert.match(await (await req('/admin/recensements?status=complement',admin)).text(),/Dossier Complément V140/);
- const tracking=await req('/recensement');const ct=(await tracking.text()).match(/name="census_csrf" value="([^"]+)"/)[1];
- const tracked=await req('/recensement',ck(tracking),{census_csrf:ct,census_action:'track',reference:'REC-'+d.id.slice(0,12)});assert.equal(tracked.status,200);
+ const tracking=await req('/recensement/suivi');const ct=(await tracking.text()).match(/name="census_csrf" value="([^"]+)"/)[1];
+ const tracked=await req('/recensement/suivi',ck(tracking),{census_csrf:ct,census_action:'track',reference:'REC-'+d.id.slice(0,12)});assert.equal(tracked.status,200);
  const trackingText=await tracked.text();assert.match(trackingText,/À compléter/);assert.doesNotMatch(trackingText,/Motif privé V140/);
 });
 
@@ -788,7 +788,7 @@ test('V1.4.6 : portrait transparent unique et colonnes non encadrées',async()=>
 
 test('V1.4.8 : maquette institutionnelle compacte, assets originaux et WhatsApp flottant',async()=>{
  const markup=await (await req('/')).text();
- assert.match(markup,/href="\/style\.css\?v=1\.4\.11"/);
+ assert.match(markup,/href="\/style\.css\?v=1\.4\.12"/);
  assert.match(markup,/<\/footer><a class="whatsapp-float no-print" href="https:\/\/wa\.me\/2250777041790"/);
  assert.equal((markup.match(/href="https:\/\/wa\.me\/2250777041790"/g)||[]).length,1);
  assert.match(markup,/src="\/logo-bouakro\.png"/);
