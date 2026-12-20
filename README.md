@@ -399,3 +399,10 @@ Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du 
 - Tous les utilisateurs connectés (administration et Population) retrouvent directement les services de leur espace et le raccourci vers leur tableau de bord.
 - L'administration conserve l'éditeur du mot du chef via Paramètres → Mot du chef du village. Le message enregistré, les données et les autorisations restent inchangés.
 - Aucune migration SQL.
+
+## V1.4.20 — Tableau de bord unifié du Super Administrateur
+- Toute connexion administrative réussie dirige vers /admin/dashboard. La racine / redirige aussi vers cette page pour les sessions administratives actives.
+- Le tableau de bord réunit l'accueil personnalisé, les sept services du village, les trois indicateurs financiers, les statistiques de profession et de niveau d'études et les accès rapides.
+- Les anciens indicateurs administratifs restent consultables en bas de page, dans une section repliable. Les montants et statistiques proviennent toujours des requêtes D1 existantes.
+- Le bouton de déconnexion du Super Administrateur est une commande compacte de couleur framboise, nommée pour les technologies d'assistance. La navigation reste horizontale et adaptative ; l'accueil n'est pas proposé sur le tableau de bord lui-même.
+- Les espaces Population et public sont conservés. Aucune migration SQL.

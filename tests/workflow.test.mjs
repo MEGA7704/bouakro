@@ -678,11 +678,11 @@ test('V1.4.1 : accueil invité et connecté, menu adapté au rôle, retour du re
  const guest=await visitor.text();assert.match(guest,/href="\/recensement"[^>]*>Recensement</);assert.match(guest,/action="\/login"/);assert.doesNotMatch(guest,/href="\/(vue-village|projets|courriers|assistance)(?:\/[^"]*)?"/);assert.doesNotMatch(guest,/action="\/logout"|<aside>/);
  const census=await req('/recensement');assert.equal(census.status,200);assert.match(await census.text(),/href="\/">Accueil</);
  const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD})),a=await csrf('/admin/dashboard',admin);
- const adminHome=await req('/',admin);assert.equal(adminHome.status,200);assert.equal(adminHome.headers.get('set-cookie'),null);
+ const redirectHome=await req('/',admin);assert.equal(redirectHome.status,303);assert.equal(redirectHome.headers.get('location'),'/admin/dashboard');const adminHome=await req('/admin/dashboard',admin);assert.equal(adminHome.status,200);assert.equal(adminHome.headers.get('set-cookie'),null);
  const ah=await adminHome.text();assert.match(ah,/<nav class="portal-nav" aria-label="Menu principal">/);assert.doesNotMatch(ah,/<aside>/);assert.match(ah,/href="\/admin\/recensements"/);assert.match(ah,/href="\/admin\/dashboard"/);assert.doesNotMatch(ah,/href="\/">Accueil</);assert.match(ah,/action="\/logout"/);assert.doesNotMatch(ah,/action="\/login"/);
  assert.doesNotMatch(ah,/landing-institutional|connected-institutional|hero-chief-message|chef-bouakro-transparent|Mot du chef du village/);assert.match(ah,/connected-home-services/);
  const adminCensus=await req('/recensement',admin);assert.equal(adminCensus.status,200);assert.doesNotMatch(adminCensus.headers.get('set-cookie'),/bk_session=/);assert.match(await adminCensus.text(),/href="\/">Accueil</);
- assert.equal((await req('/',admin)).status,200);
+ assert.equal((await req('/',admin)).headers.get('location'),'/admin/dashboard');
  assert.equal((await req('/admin/dashboard',admin)).status,200);
  const fam=Number(db.prepare("INSERT INTO bk_families(name,head) VALUES(?,?)").run('Famille Navigation V141','Chef Navigation V141').lastInsertRowid);
  const created=await createCensused(admin,a,'Recensé Navigation V141',fam);assert.equal(created.status,200);
@@ -725,7 +725,7 @@ test('V1.4.2 : accueil épuré, dialogue de connexion, onglets et réouverture s
  const error=await bad.text();assert.match(error,/<dialog[^>]+open data-login-auto>/);assert.match(error,/Identifiants incorrects/);assert.doesNotMatch(error,/wrong-secret-V142/);
  const wrong=await req('/login','',{mode:'population',head:'Inconnu',code:'wrong-code-V142',return_to:'/population/assistance'});assert.equal(wrong.status,401);const wrongHTML=await wrong.text();assert.match(wrongHTML,/<dialog[^>]+open data-login-auto>/);assert.match(wrongHTML,/name="return_to" value="\/population\/assistance"/);assert.doesNotMatch(wrongHTML,/wrong-code-V142/);
  const session=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
- const connected=await req('/',session);assert.equal(connected.status,200);assert.doesNotMatch(await connected.text(),/id="login-dialog"/);
+ const connected=await req('/admin/dashboard',session);assert.equal(connected.status,200);assert.doesNotMatch(await connected.text(),/id="login-dialog"/);
 });
 
 test('V1.4.3 : mot du chef visible, publication administrative et texte sécurisé',async()=>{
@@ -741,7 +741,7 @@ test('V1.4.3 : mot du chef visible, publication administrative et texte sécuris
  const message='Bienvenue aux filles et fils de Bouakro.\n\nEnsemble, bâtissons notre avenir. <script>test</script>';
  assert.equal((await req('/admin/parametres/mot-chef',admin,{csrf:a,chief_message:message,confirmed:'1'})).status,303);
  const pub=await req('/');const markup=await pub.text();assert.match(markup,/Bienvenue aux filles et fils de Bouakro/);assert.match(markup,/&lt;script&gt;test&lt;\/script&gt;/);assert.doesNotMatch(markup,/<script>test<\/script>/);assert.doesNotMatch(markup,/Proposition de message, à valider/);
- const privateHome=await req('/',admin);const privateMarkup=await privateHome.text();assert.doesNotMatch(privateMarkup,/Modifier le mot du chef|Bienvenue aux filles et fils de Bouakro|hero-chief-message|chef-bouakro-transparent/);assert.match(privateMarkup,/connected-home-services/);
+ const privateHome=await req('/admin/dashboard',admin);const privateMarkup=await privateHome.text();assert.doesNotMatch(privateMarkup,/Modifier le mot du chef|Bienvenue aux filles et fils de Bouakro|hero-chief-message|chef-bouakro-transparent/);assert.match(privateMarkup,/connected-home-services/);
  assert.equal(db.prepare("SELECT value FROM bk_settings WHERE key='bk:public:chief-message'").get().value,message);
 });
 
@@ -771,8 +771,8 @@ test('V1.4.5 : accueil épuré et services des membres',async()=>{
  assert.match(guest,/class="hero-content"/);assert.match(guest,/class="chief-portrait"/);assert.match(guest,/class="hero-chief-message"/);
  assert.ok(guest.indexOf('</main>')<guest.indexOf('<footer class="home-footer">'));
  const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
- const connected=await (await req('/',admin)).text();
- assert.match(connected,/portal-service-grid/);assert.match(connected,/Mon tableau de bord/);assert.doesNotMatch(connected,/hero-description|hero-access-note|chief-message-review/);
+ const connected=await (await req('/admin/dashboard',admin)).text();
+ assert.match(connected,/portal-service-grid/);assert.match(connected,/Bienvenue, Super Administrateur/);assert.doesNotMatch(connected,/hero-description|hero-access-note|chief-message-review/);
 });
 
 test('V1.4.6 : portrait transparent unique et colonnes non encadrées',async()=>{
@@ -790,7 +790,7 @@ test('V1.4.6 : portrait transparent unique et colonnes non encadrées',async()=>
 
 test('V1.4.8 : maquette institutionnelle compacte, assets originaux et WhatsApp flottant',async()=>{
  const markup=await (await req('/')).text();
- assert.match(markup,/href="\/style\.css\?v=1\.4\.19"/);
+ assert.match(markup,/href="\/style\.css\?v=1\.4\.20"/);
  assert.match(markup,/<\/footer><a class="whatsapp-float no-print" href="https:\/\/wa\.me\/2250777041790"/);
  assert.equal((markup.match(/href="https:\/\/wa\.me\/2250777041790"/g)||[]).length,1);
  assert.match(markup,/src="\/logo-bouakro\.png"/);
@@ -827,7 +827,7 @@ test('V1.4.10 : histoire et nouvelles dans le menu public, double titre du chef'
    const news=await (await req('/evenements')).text();assert.match(news,/EVENEMENT PUBLIC V149/);assert.doesNotMatch(news,/EVENEMENT PRIVE V149/);
  }finally{db.prepare('DELETE FROM bk_records WHERE id IN (?,?)').run(pub,priv)}
  const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
- assert.doesNotMatch(await (await req('/',admin)).text(),/class="nav-public-link"/);
+ assert.doesNotMatch(await (await req('/admin/dashboard',admin)).text(),/class="nav-public-link"/);
 });
 
 test('V1.4.11 : portrait réduit en fonction de la hauteur et trois colonnes sur ordinateur',()=>{
@@ -869,12 +869,12 @@ test('V1.4.16 : navigation horizontale, tous les modules regroupés sans doublon
  assert.match(markup,/class="shell shell-horizontal"/);
  const nav=markup.match(/<nav class="portal-nav" aria-label="Menu principal">([\s\S]*?)<\/nav>/)[1];
  assert.equal((nav.match(/<details class="portal-nav-group/g)||[]).length,6);
- assert.match(nav,/<a class="portal-nav-home" href="\/">Accueil<\/a>/);
+ assert.doesNotMatch(nav,/<a class="portal-nav-home" href="\/">Accueil<\/a>/);
  assert.match(nav,/<a href="\/admin\/dashboard" class="active" aria-current="page">/);
  for(const k of ['dashboard','recensements','rectifications','population','familles','genealogie','vue-village','chefferie','quartiers','menages','foncier','infrastructures','economie','education','solidarite','associations','projets','evenements','histoire','faits','documents','courriers','demandes','tresorerie','cotisations','paiements','rapports','parametres','archives','audit']){
   assert.equal(nav.split('href="/admin/'+k+'"').length-1,1,k);
  }
- const home=await (await req('/',admin)).text();assert.doesNotMatch(home,/class="portal-nav-home"/);
+ const home=await (await req('/admin/dashboard',admin)).text();assert.doesNotMatch(home,/class="portal-nav-home"/);
  const css=fs.readFileSync(new URL('../public/style.css',import.meta.url),'utf8').split('/* V1.4.16')[1];assert.match(css,/grid-template-columns:repeat\(auto-fit/);assert.doesNotMatch(css,/overflow-x:\s*(auto|scroll)/);
  const js=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');assert.match(js,/other\.open=false/);assert.match(js,/open\.querySelector\('summary'\)\?\.focus\(\)/);
 });
@@ -882,7 +882,7 @@ test('V1.4.16 : navigation horizontale, tous les modules regroupés sans doublon
 test('V1.4.17 : logo, menu horizontal et déconnexion dans le même en-tête',async()=>{
  db.exec('DELETE FROM bk_rate');
  const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
- const markup=await (await req('/',admin)).text();
+ const markup=await (await req('/admin/dashboard',admin)).text();
  const header=markup.match(/<header class="top">([\s\S]*?)<\/header>/)[1];
  const brand=header.indexOf('class="brand"'),nav=header.indexOf('class="portal-nav"'),account=header.indexOf('action="/logout"');
  assert.ok(brand>=0&&nav>brand&&account>nav);
@@ -901,4 +901,26 @@ test('V1.4.18 : couleurs, hauteur et arrondis communs aux boutons du menu',()=>{
  assert.match(css,/--portal-menu-height:44px/);
  assert.match(css,/\.portal-nav-home,[\s\S]*?\.portal-nav-group>summary,[\s\S]*?\.portal-account button\s*\{[\s\S]*?border-radius:var\(--portal-menu-radius\)/);
  assert.match(css,/\.portal-nav-group\.has-current>summary,[\s\S]*?border-color:var\(--portal-menu-gold\)/);
+});
+
+test('V1.4.20 : toutes les connexions du Super Administrateur aboutissent au tableau de bord unifié',async()=>{
+ db.exec('DELETE FROM bk_rate');
+ for(const remember of ['0','1']){
+  const login=await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD,remember,return_to:'/population/assistance'});
+  assert.equal(login.status,303);assert.equal(login.headers.get('location'),'/admin/dashboard');
+  const admin=ck(login),root=await req('/',admin);assert.equal(root.status,303);assert.equal(root.headers.get('location'),'/admin/dashboard');
+  const page=await req('/admin/dashboard',admin);assert.equal(page.status,200);const markup=await page.text();
+  assert.match(markup,/<h1>Bienvenue, Super Administrateur<\/h1>/);
+  const services=markup.match(/<section class="connected-home-services admin-dashboard-services"[\s\S]*?<\/section>/)[0];
+  assert.equal((services.match(/class="service-card portal-service-card"/g)||[]).length,7);
+  const labels=['Services et informations du village','Cotisations encaissées','Abonnements encaissés','Objectifs de collecte restant à atteindre','Profession (recensés validés)','Niveau d’études (recensés validés)','Accès rapides','Autres indicateurs administratifs'];
+  let last=-1;for(const label of labels){const pos=markup.indexOf(label);assert.ok(pos>last,label);last=pos;}
+  assert.match(markup,/class="admin-power-button" aria-label="Se déconnecter"/);
+  assert.doesNotMatch(markup,/hero-chief-message|chef-bouakro-transparent|Mon tableau de bord/);
+  assert.match(markup,/<details class="card admin-dashboard-more">/);
+  if(process.env.BK_DASHBOARD_PREVIEW) fs.writeFileSync(process.env.BK_DASHBOARD_PREVIEW,markup);
+  const token=(markup.match(/name="csrf" value="([^"]+)"/)||[])[1];assert.ok(token);
+  assert.equal((await req('/logout',admin,{csrf:token})).status,303);
+  assert.equal((await req('/admin/dashboard',admin)).status,401);
+ }
 });

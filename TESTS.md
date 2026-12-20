@@ -165,3 +165,6 @@ Test dédié au mot du chef : visibilité publique et connectée, accès adminis
 
 ## V1.4.19
 37 tests réussis, dont absence de la bannière institutionnelle pour les deux rôles connectés, maintien des services, du mot du chef public et de son éditeur administratif. Rendu en production non vérifié.
+
+## V1.4.20
+38 tests réussis : redirection après connexion ordinaire ou mémorisée, retour de l'accueil vers le tableau de bord, sept services, ordre des sections, indicateurs et accès rapides, statistiques anciennes préservées, déconnexion et protection des accès. Syntaxe du Worker vérifiée. Le navigateur local n'a pas pu démarrer ; le rendu visuel et le déploiement Cloudflare restent à vérifier.

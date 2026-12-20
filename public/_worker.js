@@ -162,7 +162,7 @@ function equal(a,b){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.
 const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store, private','x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'same-origin','content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'","permissions-policy":"camera=(), microphone=(), geolocation=()"};
 const html=(body,status=200,extra={})=>new Response(body,{status,headers:{...headers,...extra}});
 const go=(path,extra={})=>new Response(null,{status:303,headers:{...headers,location:path,...extra}});
-const page=(title,body,role='')=>'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+' · BOUAKRO DIGITAL</title><link rel="icon" type="image/png" href="/logo-bouakro.png"><link rel="stylesheet" href="/style.css?v=1.4.19"><script src="/app.js?v=1.4.17" defer></script></head><body class="'+esc(role)+'">'+(role==='population'?'':printLetterhead)+body+whatsappButton+'</body></html>';
+const page=(title,body,role='')=>'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+' · BOUAKRO DIGITAL</title><link rel="icon" type="image/png" href="/logo-bouakro.png"><link rel="stylesheet" href="/style.css?v=1.4.20"><script src="/app.js?v=1.4.17" defer></script></head><body class="'+esc(role)+'">'+(role==='population'?'':printLetterhead)+body+whatsappButton+'</body></html>';
 const seal='<img class="brand-seal" src="/logo-bouakro.png" alt="Sceau de la chefferie traditionnelle de Bouakro" width="56" height="56">';
 const printLetterhead='<div class="print-letterhead" aria-hidden="true">'+seal+'<div><strong>BOUAKRO DIGITAL</strong><span>Chefferie traditionnelle de Bouakro · Commune de Diabo, Côte d’Ivoire</span></div></div>';
 const whatsappButton='<a class="whatsapp-float no-print" href="https://wa.me/2250777041790" target="_blank" rel="noopener noreferrer" aria-label="Contacter BOUAKRO DIGITAL sur WhatsApp" title="WhatsApp : +225 07 77 04 17 90"><span aria-hidden="true">☎</span><span>WhatsApp</span></a>';
@@ -238,11 +238,11 @@ function shell(s,title,body,path){
   'Vie communautaire':[['demandes','Mes demandes'],['assistance','Assistance communautaire'],['evenements','Événements'],['projets','Projets'],['courriers','Communiqués']]
  };
  const isCurrent=url=>path===url||path.startsWith(url+'/');
- const menu=(path==='/'?'':link('/','Accueil','portal-nav-home'))+Object.entries(nav).map(([g,items])=>{
+ const menu=(path==='/'||(admin&&path==='/admin/dashboard')?'':link('/','Accueil','portal-nav-home'))+Object.entries(nav).map(([g,items])=>{
   const current=items.some(([k])=>isCurrent(base+'/'+k));
   return '<details class="portal-nav-group'+(current?' has-current':'')+'" name="portal-navigation"><summary>'+esc(g)+'<span class="portal-nav-chevron" aria-hidden="true">▾</span></summary><div class="portal-submenu">'+items.map(([k,v])=>{const url=base+'/'+k;return '<a href="'+esc(url)+'"'+(isCurrent(url)?' class="active" aria-current="page"':'')+'>'+esc(v)+'</a>'}).join('')+'</div></details>';
  }).join('');
- return page(title,'<div class="shell shell-horizontal"><div><header class="top">'+brand+'<nav class="portal-nav" aria-label="Menu principal">'+menu+'</nav><div class="actions portal-account"><span class="muted portal-session-identity">'+(admin?'Super Administrateur':esc(s.name))+'</span>'+form(s,'/logout','','Se déconnecter')+'</div></header><main class="main'+((path==='/'||path==='/population/dashboard')?' portal-main':'')+'">'+body+'</main>'+(path==='/'?institutionalFooter:'<footer class="foot">BOUAKRO DIGITAL · Commune de Diabo · Espace '+(admin?'administratif':'privé')+'</footer>')+'</div></div>'+(!admin?'<div class="watermark" aria-hidden="true">'+esc(ref(s.member_id)+' • '+new Date().toISOString().slice(0,16))+'</div>':''),admin?'admin':'population');
+ return page(title,'<div class="shell shell-horizontal"><div><header class="top">'+brand+'<nav class="portal-nav" aria-label="Menu principal">'+menu+'</nav><div class="actions portal-account"><span class="muted portal-session-identity">'+(admin?'Super Administrateur':esc(s.name))+'</span>'+(admin?'<form method="post" action="/logout"><input type="hidden" name="csrf" value="'+esc(s.csrf)+'"><button type="submit" class="admin-power-button" aria-label="Se déconnecter" title="Se déconnecter"><span aria-hidden="true">⏻</span></button></form>':form(s,'/logout','','Se déconnecter'))+'</div></header><main class="main'+((path==='/'||path==='/population/dashboard')?' portal-main':'')+'">'+body+'</main>'+(path==='/'?institutionalFooter:'<footer class="foot">BOUAKRO DIGITAL · Commune de Diabo · Espace '+(admin?'administratif':'privé')+'</footer>')+'</div></div>'+(!admin?'<div class="watermark" aria-hidden="true">'+esc(ref(s.member_id)+' • '+new Date().toISOString().slice(0,16))+'</div>':''),admin?'admin':'population');
 }
 // V1.3.15 : remplacement intégral demandé par le responsable du site.
  // Clé distincte : la version précédente demeure conservée dans D1 et
@@ -316,9 +316,8 @@ const institutionalFooter='<footer class="home-footer"><div class="footer-identi
 function serviceTiles(items){
  return '<div class="services-grid portal-service-grid">'+items.map(([href,label,description])=>'<a class="service-card portal-service-card" href="'+esc(href)+'"><h3>'+esc(label)+'</h3><p>'+esc(description)+'</p><span class="service-link">Consulter <span aria-hidden="true">→</span></span></a>').join('')+'</div>';
 }
-function connectedHome(session){
- const base='/'+session.role, admin=session.role==='admin';
- const shortcuts=[
+function villageShortcuts(admin){
+ return [
  ['/vue-village','Vue du village','Consulter les informations générales sur le village.'],
  ['/histoire','Histoire et traditions','Découvrir notre patrimoine, notre mémoire et nos traditions.'],
  [admin?'/admin/evenements':'/population/evenements','Événements','Retrouver les activités et les rencontres communautaires.'],
@@ -327,6 +326,10 @@ function connectedHome(session){
  ['/recensement','Recensement','Accéder au formulaire de recensement et au suivi des dossiers.'],
  [admin?'/admin/solidarite':'/population/assistance','Solidarité et assistance','Accéder aux services d’assistance communautaire.']
  ];
+}
+function connectedHome(session){
+ const base='/'+session.role,admin=session.role==='admin';
+ const shortcuts=villageShortcuts(admin);
  const identity=admin?'Super Administrateur':esc(session.name||'Membre');
  return shell(session,'Accueil','<section class="connected-home-services" aria-labelledby="connected-services-title"><div class="portal-section-heading"><div><p class="portal-kicker">Espace '+(admin?'administratif':'membre')+'</p><h2 id="connected-services-title">Bienvenue, '+identity+'</h2></div>'+btn(base+'/dashboard','Mon tableau de bord')+'</div><h3 class="portal-group-title">Services et informations du village</h3>'+serviceTiles(shortcuts)+'</section>','/');
 }
@@ -705,6 +708,7 @@ export default {async fetch(req,env){
  if(path==='/'){
   const returnTo=safeReturn(u.searchParams.get('retour'));
   if(s?.role==='population'&&returnTo)return go(returnTo);
+  if(s?.role==='admin')return go('/admin/dashboard');
   if(s)return html(connectedHome(s));
   const admin=u.searchParams.get('connexion')==='admin';
   const loginCsrf=req.headers.get('cookie')?.match(/(?:^|;\s*)__Host-bk_login=([a-f0-9]{48})(?:;|$)/)?.[1]||random();
@@ -1125,7 +1129,7 @@ export default {async fetch(req,env){
    const school=await all("SELECT CASE WHEN trim(m.education)='' THEN 'Non renseigné' ELSE m.education END libelle,count(*) n FROM bk_members m WHERE "+verifiedWhere+" GROUP BY 1 ORDER BY n DESC LIMIT 12");
    const chart=(title,rows)=>card('<h2>'+esc(title)+'</h2>'+rows.map(r=>'<div class="stat-bar"><span>'+esc(r.libelle)+'</span><progress value="'+r.n+'" max="'+Math.max(1,...rows.map(x=>x.n))+'"></progress><strong>'+r.n+'</strong></div>').join('')+(!rows.length?'<p>Aucune donnée validée</p>':''));
    const due=await one("SELECT coalesce(sum(max(0,c.target-coalesce((SELECT sum(p.amount) FROM bk_payments p WHERE p.campaign_id=c.id AND p.status='confirmed'),0))),0) n FROM bk_campaigns c WHERE c.open=1");
-   return render('Tableau de bord',head('Tableau de bord',btn('/admin/population/nouveau','+ Recenser une personne'))+notice+'<div class="cards">'+tiles+extraTiles+'</div><div class="grid">'+finances+card('<h3>Objectifs de collecte restant à atteindre</h3><div class="price">'+cash(due.n)+'</div>'+btn('/admin/cotisations','Voir les cotisations'))+'</div><div class="grid">'+chart('Profession (recensés validés)',distributions)+chart('Niveau d’études (recensés validés)',school)+'</div>'+card('<h2>Accès rapides</h2><div class="actions">'+btn('/admin/recensements','Recensements à contrôler')+btn('/admin/familles','Familles')+btn('/admin/population','Population')+btn('/admin/cotisations','Cotisations Wave')+btn('/admin/paiements','Paiements')+'</div>'));
+   return render('Tableau de bord','<div class="admin-dashboard-v1420"><header class="admin-dashboard-welcome"><p class="portal-kicker">Espace administratif</p><h1>Bienvenue, Super Administrateur</h1></header><section class="connected-home-services admin-dashboard-services" aria-labelledby="dashboard-services-title"><h2 id="dashboard-services-title" class="portal-group-title">Services et informations du village</h2>'+serviceTiles(villageShortcuts(true))+'</section>'+notice+'<section class="admin-dashboard-finances" aria-label="Indicateurs financiers">'+finances+card('<h3>Objectifs de collecte restant à atteindre</h3><div class="price">'+cash(due.n)+'</div>'+btn('/admin/cotisations','Voir les cotisations'))+'</section><section class="admin-dashboard-charts" aria-label="Statistiques des recensés validés">'+chart('Profession (recensés validés)',distributions)+chart('Niveau d’études (recensés validés)',school)+'</section>'+card('<h2>Accès rapides</h2><div class="actions">'+btn('/admin/recensements','Recensements à contrôler')+btn('/admin/familles','Familles')+btn('/admin/population','Population')+btn('/admin/cotisations','Cotisations Wave')+btn('/admin/paiements','Paiements')+'</div>')+'<details class="card admin-dashboard-more"><summary>Autres indicateurs administratifs</summary><div class="cards">'+tiles+extraTiles+'</div><div class="actions">'+btn('/admin/population/nouveau','+ Recenser une personne')+'</div></details></div>');
   }
   return render('Mon espace',populationDashboard(s));
  }
