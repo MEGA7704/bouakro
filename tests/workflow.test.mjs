@@ -679,7 +679,7 @@ test('V1.4.1 : accueil invité et connecté, menu adapté au rôle, retour du re
  const census=await req('/recensement');assert.equal(census.status,200);assert.match(await census.text(),/href="\/">Accueil</);
  const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD})),a=await csrf('/admin/dashboard',admin);
  const adminHome=await req('/',admin);assert.equal(adminHome.status,200);assert.equal(adminHome.headers.get('set-cookie'),null);
- const ah=await adminHome.text();assert.match(ah,/<aside>/);assert.match(ah,/href="\/admin\/recensements"/);assert.match(ah,/href="\/admin\/dashboard"/);assert.match(ah,/href="\/">Accueil</);assert.match(ah,/action="\/logout"/);assert.doesNotMatch(ah,/action="\/login"/);
+ const ah=await adminHome.text();assert.match(ah,/<nav class="portal-nav" aria-label="Menu principal">/);assert.doesNotMatch(ah,/<aside>/);assert.match(ah,/href="\/admin\/recensements"/);assert.match(ah,/href="\/admin\/dashboard"/);assert.doesNotMatch(ah,/href="\/">Accueil</);assert.match(ah,/action="\/logout"/);assert.doesNotMatch(ah,/action="\/login"/);
  const adminCensus=await req('/recensement',admin);assert.equal(adminCensus.status,200);assert.doesNotMatch(adminCensus.headers.get('set-cookie'),/bk_session=/);assert.match(await adminCensus.text(),/href="\/">Accueil</);
  assert.equal((await req('/',admin)).status,200);
  assert.equal((await req('/admin/dashboard',admin)).status,200);
@@ -689,8 +689,8 @@ test('V1.4.1 : accueil invité et connecté, menu adapté au rôle, retour du re
  const member=db.prepare('SELECT id FROM bk_members WHERE family_id=?').get(fam);
  const pop=ck(await req('/login','',{mode:'population',head:refForTest(member.id),code})),p=await csrf('/population/dashboard',pop);
  const home=await req('/',pop);assert.equal(home.status,200);assert.equal(home.headers.get('set-cookie'),null);
- const ph=await home.text();assert.match(ph,/href="\/population\/dashboard"/);assert.match(ph,/href="\/population\/mes-informations"/);assert.match(ph,/href="\/population\/assistance"/);assert.match(ph,/href="\/histoire"/);assert.match(ph,/action="\/logout"/);assert.doesNotMatch(ph,/href="\/admin\/|action="\/login"/);assert.doesNotMatch(ph,/class="nav-public-link"/);
- assert.match(await (await req('/population/dashboard',pop)).text(),/href="\/">Accueil</);
+ const ph=await home.text();assert.match(ph,/href="\/population\/dashboard"/);assert.match(ph,/href="\/population\/mes-informations"/);assert.match(ph,/href="\/population\/assistance"/);assert.match(ph,/href="\/histoire"/);assert.match(ph,/action="\/logout"/);assert.doesNotMatch(ph,/href="\/admin\/|action="\/login"/);assert.doesNotMatch(ph,/class="nav-public-link"/);const memberNav=ph.match(/<nav class="portal-nav" aria-label="Menu principal">([\s\S]*?)<\/nav>/)[1];assert.equal((memberNav.match(/<details class="portal-nav-group/g)||[]).length,3);for(const k of ['dashboard','profil','mes-informations','descendants','propositions','abonnement','cotisations','paiements','demandes','assistance','evenements','projets','courriers'])assert.ok(memberNav.includes('href="/population/'+k+'"'),k);assert.doesNotMatch(ph,/href="\/">Accueil</);
+ assert.match(await (await req('/population/dashboard',pop)).text(),/href="\/"[^>]*>Accueil</);
  const privateCensus=await req('/recensement',pop);assert.equal(privateCensus.status,200);assert.match(await privateCensus.text(),/href="\/">Accueil</);
  assert.match(await (await req('/histoire',pop)).text(),/action="\/logout"/);
  assert.equal((await req('/',pop)).status,200);assert.equal((await req('/population/mes-informations',pop)).status,200);
@@ -788,7 +788,7 @@ test('V1.4.6 : portrait transparent unique et colonnes non encadrées',async()=>
 
 test('V1.4.8 : maquette institutionnelle compacte, assets originaux et WhatsApp flottant',async()=>{
  const markup=await (await req('/')).text();
- assert.match(markup,/href="\/style\.css\?v=1\.4\.14"/);
+ assert.match(markup,/href="\/style\.css\?v=1\.4\.16"/);
  assert.match(markup,/<\/footer><a class="whatsapp-float no-print" href="https:\/\/wa\.me\/2250777041790"/);
  assert.equal((markup.match(/href="https:\/\/wa\.me\/2250777041790"/g)||[]).length,1);
  assert.match(markup,/src="\/logo-bouakro\.png"/);
@@ -837,7 +837,7 @@ test('V1.4.11 : portrait réduit en fonction de la hauteur et trois colonnes sur
  assert.doesNotMatch(css,/overflow(?:-y)?:\s*hidden/);
 });
 
-test('V1.4.14 : menu public masque la page courante, Accueil toujours accessible',async()=>{
+test('V1.4.15 : menu public masque aussi Accueil sur la page d’accueil',async()=>{
  const routes=['/','/histoire','/evenements','/recensement','/recensement/suivi','/recuperation-code'];
  const getNav=async(path,cookie='')=>{
   const response=await req(path,cookie);assert.equal(response.status,200);
@@ -845,7 +845,8 @@ test('V1.4.14 : menu public masque la page courante, Accueil toujours accessible
  };
  for(const path of routes){
   const nav=await getNav(path);
-  assert.match(nav,/<a class="nav-home" href="\/">Accueil<\/a>/,path);
+  if(path==='/')assert.doesNotMatch(nav,/<a class="nav-home" href="\/">Accueil<\/a>/,path);
+  else assert.match(nav,/<a class="nav-home" href="\/">Accueil<\/a>/,path);
   for(const href of ['/histoire','/evenements','/recensement']){
    const shown=nav.includes('href="'+href+'"');
    assert.equal(shown,path!==href,path+' -> '+href);
@@ -856,4 +857,22 @@ test('V1.4.14 : menu public masque la page courante, Accueil toujours accessible
  assert.doesNotMatch(nav,/href="\/histoire"/);
  assert.match(nav,/href="\/">Accueil/);
  assert.match(nav,/href="\/evenements"/);
+});
+
+test('V1.4.16 : navigation horizontale, tous les modules regroupés sans doublon',async()=>{
+ db.exec('DELETE FROM bk_rate');
+ const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
+ const markup=await (await req('/admin/dashboard',admin)).text();
+ assert.doesNotMatch(markup,/<aside>|data-menu/);
+ assert.match(markup,/class="shell shell-horizontal"/);
+ const nav=markup.match(/<nav class="portal-nav" aria-label="Menu principal">([\s\S]*?)<\/nav>/)[1];
+ assert.equal((nav.match(/<details class="portal-nav-group/g)||[]).length,6);
+ assert.match(nav,/<a class="portal-nav-home" href="\/">Accueil<\/a>/);
+ assert.match(nav,/<a href="\/admin\/dashboard" class="active" aria-current="page">/);
+ for(const k of ['dashboard','recensements','rectifications','population','familles','genealogie','vue-village','chefferie','quartiers','menages','foncier','infrastructures','economie','education','solidarite','associations','projets','evenements','histoire','faits','documents','courriers','demandes','tresorerie','cotisations','paiements','rapports','parametres','archives','audit']){
+  assert.equal(nav.split('href="/admin/'+k+'"').length-1,1,k);
+ }
+ const home=await (await req('/',admin)).text();assert.doesNotMatch(home,/class="portal-nav-home"/);
+ const css=fs.readFileSync(new URL('../public/style.css',import.meta.url),'utf8').split('/* V1.4.16')[1];assert.match(css,/grid-template-columns:repeat\(auto-fit/);assert.doesNotMatch(css,/overflow-x:\s*(auto|scroll)/);
+ const js=fs.readFileSync(new URL('../public/app.js',import.meta.url),'utf8');assert.match(js,/other\.open=false/);assert.match(js,/open\.querySelector\('summary'\)\?\.focus\(\)/);
 });

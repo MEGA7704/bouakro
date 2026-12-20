@@ -150,3 +150,9 @@ Test dédié au mot du chef : visibilité publique et connectée, accès adminis
 
 ## V1.4.14
 34 tests automatisés réussis, notamment la présence d'Accueil dans la navigation publique, la suppression du lien de la page courante, les autres liens conservés et l'accès de retour au recensement depuis le suivi. Rendu en production non vérifié.
+
+## V1.4.15
+34 tests réussis, dont vérification de l'absence du bouton Accueil sur les accueils public et connectés et de sa présence sur les autres pages. Rendu en production non vérifié.
+
+## V1.4.16
+35 tests réussis : absence du menu latéral, présence des six groupes et 30 destinations administratives uniques et des trois groupes et 13 destinations Population, contrôle d'accès existant, lien Accueil et groupe actif. Syntaxe Worker/client validée. Les interactions et la disposition dans un navigateur réel restent à vérifier après déploiement.

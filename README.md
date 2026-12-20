@@ -371,3 +371,14 @@ Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du 
 - Sur la page indépendante de suivi, le bouton Recensement reste visible pour revenir à la fiche individuelle.
 - Les autres liens des menus publics authentifiés suivent la même logique ; leurs espaces de gestion restent inchangés.
 - Aucune migration SQL ni modification des bindings.
+
+## V1.4.15
+- Le bouton « Accueil » disparaît lorsque l'utilisateur se trouve déjà sur l'accueil, qu'il soit connecté ou non. Il reste disponible sur les autres pages.
+- Le menu contextuel de la V1.4.14 est conservé. Aucune migration SQL.
+
+## V1.4.16 — Menu principal horizontal regroupé
+- Le menu vertical des espaces connectés est remplacé par une barre horizontale à groupes déroulants. Six catégories administratives (Pilotage, Village, Développement, Mémoire et documents, Finances, Administration) conservent les 30 destinations existantes. Trois groupes Population conservent ses 13 accès.
+- Un seul panneau ouvert à la fois, fermeture au clic extérieur ou sur Échap ; les menus utilisent des éléments détails natifs utilisables au clavier. Les éléments longuement libellés reviennent à la ligne.
+- La grille adapte le nombre de colonnes à la largeur disponible : pas de défilement horizontal ni de zone de menu défilante. Le contenu de la page conserve son défilement normal. Le groupe courant est mis en évidence.
+- Accueil est absent lorsque l'utilisateur est déjà sur l'accueil ; ailleurs, il est accessible dans la barre. Aucun changement du menu public ni des autorisations.
+- Les références CSS et JS sont versionnées. Aucun changement de D1/KV/R2 ni migration.

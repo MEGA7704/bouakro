@@ -162,7 +162,7 @@ function equal(a,b){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.
 const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store, private','x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'same-origin','content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'","permissions-policy":"camera=(), microphone=(), geolocation=()"};
 const html=(body,status=200,extra={})=>new Response(body,{status,headers:{...headers,...extra}});
 const go=(path,extra={})=>new Response(null,{status:303,headers:{...headers,location:path,...extra}});
-const page=(title,body,role='')=>'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+' · BOUAKRO DIGITAL</title><link rel="icon" type="image/png" href="/logo-bouakro.png"><link rel="stylesheet" href="/style.css?v=1.4.14"><script src="/app.js" defer></script></head><body class="'+esc(role)+'">'+(role==='population'?'':printLetterhead)+body+whatsappButton+'</body></html>';
+const page=(title,body,role='')=>'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+' · BOUAKRO DIGITAL</title><link rel="icon" type="image/png" href="/logo-bouakro.png"><link rel="stylesheet" href="/style.css?v=1.4.16"><script src="/app.js?v=1.4.16" defer></script></head><body class="'+esc(role)+'">'+(role==='population'?'':printLetterhead)+body+whatsappButton+'</body></html>';
 const seal='<img class="brand-seal" src="/logo-bouakro.png" alt="Sceau de la chefferie traditionnelle de Bouakro" width="56" height="56">';
 const printLetterhead='<div class="print-letterhead" aria-hidden="true">'+seal+'<div><strong>BOUAKRO DIGITAL</strong><span>Chefferie traditionnelle de Bouakro · Commune de Diabo, Côte d’Ivoire</span></div></div>';
 const whatsappButton='<a class="whatsapp-float no-print" href="https://wa.me/2250777041790" target="_blank" rel="noopener noreferrer" aria-label="Contacter BOUAKRO DIGITAL sur WhatsApp" title="WhatsApp : +225 07 77 04 17 90"><span aria-hidden="true">☎</span><span>WhatsApp</span></a>';
@@ -224,9 +224,25 @@ const assert=(condition,msg,status=400)=>{if(!condition)throw new Err(msg,status
 const active=s=>s?.role==='admin'||!!(s?.expiry&&s.expiry>new Date().toISOString().slice(0,19).replace('T',' '));
 function shell(s,title,body,path){
  const admin=s.role==='admin', base=admin?'/admin':'/population';
- const nav=admin?{ 'Pilotage':[['dashboard','Tableau de bord'],['recensements','Recensements'],['rectifications','Rectifications'],['population','Population'],['familles','Familles'],['genealogie','Généalogie']], 'Administration':[['vue-village','Vue du village'],...Object.entries(modules).map(([k,v])=>[k,v[0]])], 'Finances et archives':[['cotisations','Cotisations Wave'],['paiements','Paiements'],['rapports','Rapports'],['parametres','Paramètres'],['archives','Corbeille'],['audit','Journal des opérations']]}:{'Mon espace':[['dashboard','Tableau de bord'],['profil','Mon profil'],['mes-informations','Mes informations'],['descendants','Mes descendants et conjoints'],['propositions','Propositions familiales'],['abonnement','Mon abonnement'],['cotisations','Cotisations Wave'],['paiements','Mes paiements'],['demandes','Mes demandes'],['assistance','Assistance communautaire'],['evenements','Événements'],['projets','Projets'],['courriers','Communiqués']]};
- const menu=link('/','Accueil',path==='/'?'active':'')+Object.entries(nav).map(([g,items])=>'<h4>'+esc(g)+'</h4>'+items.map(([k,v])=>link(base+'/'+k,v,path.startsWith(base+'/'+k)?'active':'')).join('')).join('');
- return page(title,'<div class="shell"><aside>'+brand+menu+'</aside><div><header class="top"><button class="menu-toggle secondary" data-menu aria-label="Afficher ou masquer le menu" aria-expanded="true">☰</button>'+brand+'<div class="actions"><span class="muted">'+(admin?'Super Administrateur':esc(s.name))+'</span>'+link('/','Accueil','btn secondary')+form(s,'/logout','','Se déconnecter')+'</div></header><main class="main'+((path==='/'||path==='/population/dashboard')?' portal-main':'')+'">'+body+'</main>'+(path==='/'?institutionalFooter:'<footer class="foot">BOUAKRO DIGITAL · Commune de Diabo · Espace '+(admin?'administratif':'privé')+'</footer>')+'</div></div>'+(!admin?'<div class="watermark" aria-hidden="true">'+esc(ref(s.member_id)+' • '+new Date().toISOString().slice(0,16))+'</div>':''),admin?'admin':'population');
+ const groupModules=keys=>keys.map(k=>[k,modules[k][0]]);
+ const nav=admin?{
+  'Pilotage':[['dashboard','Tableau de bord'],['recensements','Recensements'],['rectifications','Rectifications'],['population','Population'],['familles','Familles'],['genealogie','Généalogie']],
+  'Village':[['vue-village','Vue du village'],...groupModules(['chefferie','quartiers','menages','foncier','infrastructures'])],
+  'Développement':groupModules(['economie','education','solidarite','associations','projets','evenements']),
+  'Mémoire et documents':groupModules(['histoire','faits','documents','courriers','demandes']),
+  'Finances':[...groupModules(['tresorerie']),['cotisations','Cotisations Wave'],['paiements','Paiements'],['rapports','Rapports']],
+  'Administration':[['parametres','Paramètres'],['archives','Corbeille'],['audit','Journal des opérations']]
+ }:{
+  'Mon espace':[['dashboard','Tableau de bord'],['profil','Mon profil'],['mes-informations','Mes informations'],['descendants','Mes descendants et conjoints'],['propositions','Propositions familiales']],
+  'Abonnement et paiements':[['abonnement','Mon abonnement'],['cotisations','Cotisations Wave'],['paiements','Mes paiements']],
+  'Vie communautaire':[['demandes','Mes demandes'],['assistance','Assistance communautaire'],['evenements','Événements'],['projets','Projets'],['courriers','Communiqués']]
+ };
+ const isCurrent=url=>path===url||path.startsWith(url+'/');
+ const menu=(path==='/'?'':link('/','Accueil','portal-nav-home'))+Object.entries(nav).map(([g,items])=>{
+  const current=items.some(([k])=>isCurrent(base+'/'+k));
+  return '<details class="portal-nav-group'+(current?' has-current':'')+'" name="portal-navigation"><summary>'+esc(g)+'<span class="portal-nav-chevron" aria-hidden="true">▾</span></summary><div class="portal-submenu">'+items.map(([k,v])=>{const url=base+'/'+k;return '<a href="'+esc(url)+'"'+(isCurrent(url)?' class="active" aria-current="page"':'')+'>'+esc(v)+'</a>'}).join('')+'</div></details>';
+ }).join('');
+ return page(title,'<div class="shell shell-horizontal"><div><header class="top">'+brand+'<div class="actions"><span class="muted">'+(admin?'Super Administrateur':esc(s.name))+'</span>'+form(s,'/logout','','Se déconnecter')+'</div></header><nav class="portal-nav" aria-label="Menu principal">'+menu+'</nav><main class="main'+((path==='/'||path==='/population/dashboard')?' portal-main':'')+'">'+body+'</main>'+(path==='/'?institutionalFooter:'<footer class="foot">BOUAKRO DIGITAL · Commune de Diabo · Espace '+(admin?'administratif':'privé')+'</footer>')+'</div></div>'+(!admin?'<div class="watermark" aria-hidden="true">'+esc(ref(s.member_id)+' • '+new Date().toISOString().slice(0,16))+'</div>':''),admin?'admin':'population');
 }
 // V1.3.15 : remplacement intégral demandé par le responsable du site.
  // Clé distincte : la version précédente demeure conservée dans D1 et
@@ -269,7 +285,7 @@ const historyEditor=(s,data,revision,saved=false)=>{
  return head('Modifier l’histoire de Diabo',btn('/admin/histoire','← Retour à Histoire')+btn('/histoire','Voir la page publique'))+(saved?'<div class="record-success" role="status">L’article a été enregistré et publié.</div>':'')+'<div class="history-editor"><form method="post" action="/admin/histoire/article"><input type="hidden" name="csrf" value="'+esc(s.csrf)+'"><input type="hidden" name="revision" value="'+esc(revision)+'"><section class="card history-editor-identification"><h2>Identification de l’article</h2>'+field('Titre principal','article_title',data.title,'text',true)+field('Sous-titre','article_subtitle',data.subtitle)+'<p class="muted">Ouvrez les rubriques pour modifier leur titre et leur texte. Les sous-titres, listes et tableaux existants sont conservés. Les boutons de mise en forme ajoutent la syntaxe correspondante.</p></section>'+sections+'<div class="history-editor-actions"><span class="muted">L’enregistrement publie les modifications sur le site.</span><button type="submit">Enregistrer et publier</button></div></form></div>';
 };
 function publicHeader(session=null,current='/'){
- const home=link('/','Accueil','nav-home');
+ const home=current==='/'?'':link('/','Accueil','nav-home');
  // A tracking page is separate from the form, so retain the return link there.
  const censusButton=current==='/recensement'?'':link('/recensement','Recensement','nav-census');
  const navigationLink=(url,label,cls='')=>(current===url||current.startsWith(url+'/'))?'':link(url,label,cls);
