@@ -162,7 +162,7 @@ function equal(a,b){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.
 const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store, private','x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'same-origin','content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'","permissions-policy":"camera=(), microphone=(), geolocation=()"};
 const html=(body,status=200,extra={})=>new Response(body,{status,headers:{...headers,...extra}});
 const go=(path,extra={})=>new Response(null,{status:303,headers:{...headers,location:path,...extra}});
-const page=(title,body,role='')=>'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+' · BOUAKRO DIGITAL</title><link rel="icon" type="image/png" href="/logo-bouakro.png"><link rel="stylesheet" href="/style.css?v=1.4.17"><script src="/app.js?v=1.4.17" defer></script></head><body class="'+esc(role)+'">'+(role==='population'?'':printLetterhead)+body+whatsappButton+'</body></html>';
+const page=(title,body,role='')=>'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+' · BOUAKRO DIGITAL</title><link rel="icon" type="image/png" href="/logo-bouakro.png"><link rel="stylesheet" href="/style.css?v=1.4.19"><script src="/app.js?v=1.4.17" defer></script></head><body class="'+esc(role)+'">'+(role==='population'?'':printLetterhead)+body+whatsappButton+'</body></html>';
 const seal='<img class="brand-seal" src="/logo-bouakro.png" alt="Sceau de la chefferie traditionnelle de Bouakro" width="56" height="56">';
 const printLetterhead='<div class="print-letterhead" aria-hidden="true">'+seal+'<div><strong>BOUAKRO DIGITAL</strong><span>Chefferie traditionnelle de Bouakro · Commune de Diabo, Côte d’Ivoire</span></div></div>';
 const whatsappButton='<a class="whatsapp-float no-print" href="https://wa.me/2250777041790" target="_blank" rel="noopener noreferrer" aria-label="Contacter BOUAKRO DIGITAL sur WhatsApp" title="WhatsApp : +225 07 77 04 17 90"><span aria-hidden="true">☎</span><span>WhatsApp</span></a>';
@@ -316,7 +316,7 @@ const institutionalFooter='<footer class="home-footer"><div class="footer-identi
 function serviceTiles(items){
  return '<div class="services-grid portal-service-grid">'+items.map(([href,label,description])=>'<a class="service-card portal-service-card" href="'+esc(href)+'"><h3>'+esc(label)+'</h3><p>'+esc(description)+'</p><span class="service-link">Consulter <span aria-hidden="true">→</span></span></a>').join('')+'</div>';
 }
-function connectedHome(session,description,chiefMessage=''){
+function connectedHome(session){
  const base='/'+session.role, admin=session.role==='admin';
  const shortcuts=[
  ['/vue-village','Vue du village','Consulter les informations générales sur le village.'],
@@ -328,7 +328,7 @@ function connectedHome(session,description,chiefMessage=''){
  [admin?'/admin/solidarite':'/population/assistance','Solidarité et assistance','Accéder aux services d’assistance communautaire.']
  ];
  const identity=admin?'Super Administrateur':esc(session.name||'Membre');
- return shell(session,'Accueil','<div class="connected-institutional">'+institutionalHero(description,chiefMessage,admin)+'</div><section class="connected-home-services" aria-labelledby="connected-services-title"><div class="portal-section-heading"><div><p class="portal-kicker">Espace '+(admin?'administratif':'membre')+'</p><h2 id="connected-services-title">Bienvenue, '+identity+'</h2></div>'+btn(base+'/dashboard','Mon tableau de bord')+'</div><h3 class="portal-group-title">Services et informations du village</h3>'+serviceTiles(shortcuts)+'</section>','/');
+ return shell(session,'Accueil','<section class="connected-home-services" aria-labelledby="connected-services-title"><div class="portal-section-heading"><div><p class="portal-kicker">Espace '+(admin?'administratif':'membre')+'</p><h2 id="connected-services-title">Bienvenue, '+identity+'</h2></div>'+btn(base+'/dashboard','Mon tableau de bord')+'</div><h3 class="portal-group-title">Services et informations du village</h3>'+serviceTiles(shortcuts)+'</section>','/');
 }
 function populationDashboard(s){
  const subscribed=active(s);
@@ -705,13 +705,13 @@ export default {async fetch(req,env){
  if(path==='/'){
   const returnTo=safeReturn(u.searchParams.get('retour'));
   if(s?.role==='population'&&returnTo)return go(returnTo);
+  if(s)return html(connectedHome(s));
   const admin=u.searchParams.get('connexion')==='admin';
   const loginCsrf=req.headers.get('cookie')?.match(/(?:^|;\s*)__Host-bk_login=([a-f0-9]{48})(?:;|$)/)?.[1]||random();
   let description='BOUAKRO, une communauté unie autour de sa mémoire, de ses traditions et de son développement.';
   try{description=await env.city_kv?.get('bk:public:description')||description}catch{}
   let chiefMessage='';
   try{chiefMessage=(await one('SELECT value FROM bk_settings WHERE key=?',chiefMessageKey))?.value||''}catch(e){console.error('Mot du chef :',e.message)}
-  if(s)return html(connectedHome(s,description,chiefMessage));
   return html(page('Accueil',landing(admin,loginCsrf,description,Boolean(env.ADMIN_TOTP_SECRET),'','',returnTo,u.searchParams.has('connexion'),chiefMessage),'home'),200,{'set-cookie':'__Host-bk_login='+loginCsrf+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=1800'});
  }
  if(!f&&['/recuperation-admin','/recuperation-code'].includes(path)){

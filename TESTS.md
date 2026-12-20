@@ -159,3 +159,9 @@ Test dédié au mot du chef : visibilité publique et connectée, accès adminis
 
 ## V1.4.17
 36 tests réussis, dont vérification de l'ordre logo/menu/déconnexion dans un même en-tête, styles adaptatifs et arrondis, regroupements et droits d'accès existants. Rendu réel et interactions visuelles à vérifier après déploiement.
+
+## V1.4.18
+37 tests réussis, dont vérification des styles partagés, de l'indication du groupe actif et des régressions précédentes. Rendu visuel en production à vérifier.
+
+## V1.4.19
+37 tests réussis, dont absence de la bannière institutionnelle pour les deux rôles connectés, maintien des services, du mot du chef public et de son éditeur administratif. Rendu en production non vérifié.

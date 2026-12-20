@@ -388,3 +388,14 @@ Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du 
 - À partir de 1100 px, la navigation est organisée en une seule ligne de groupes. Sur les petits écrans, elle se dispose sous l'identité et la déconnexion, sans défilement horizontal.
 - Le libellé du compte reste disponible aux technologies d’assistance mais n'encombre plus visuellement l'en-tête. Le choix des groupes, les destinations et autorisations sont conservés.
 - Aucune modification des bases ni migration SQL.
+
+## V1.4.18 — Harmonisation du menu horizontal
+- Palette vert forêt uniforme, texte blanc cassé, bordures vertes et discrète bordure dorée pour le groupe actif ou ouvert.
+- Boutons Accueil, groupes et Déconnexion : même typographie, hauteur minimale et arrondi (14 px), compacts sur petits écrans. Sous-menus harmonisés et lisibles.
+- La disposition V1.4.17, les groupes, les liens et les autorisations restent inchangés. Aucun changement de base ni migration SQL.
+
+## V1.4.19 — Accueil réservé aux visiteurs
+- La bannière institutionnelle (portrait, slogan et mot du chef) est réservée aux visiteurs non connectés.
+- Tous les utilisateurs connectés (administration et Population) retrouvent directement les services de leur espace et le raccourci vers leur tableau de bord.
+- L'administration conserve l'éditeur du mot du chef via Paramètres → Mot du chef du village. Le message enregistré, les données et les autorisations restent inchangés.
+- Aucune migration SQL.

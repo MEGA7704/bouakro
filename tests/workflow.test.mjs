@@ -680,6 +680,7 @@ test('V1.4.1 : accueil invité et connecté, menu adapté au rôle, retour du re
  const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD})),a=await csrf('/admin/dashboard',admin);
  const adminHome=await req('/',admin);assert.equal(adminHome.status,200);assert.equal(adminHome.headers.get('set-cookie'),null);
  const ah=await adminHome.text();assert.match(ah,/<nav class="portal-nav" aria-label="Menu principal">/);assert.doesNotMatch(ah,/<aside>/);assert.match(ah,/href="\/admin\/recensements"/);assert.match(ah,/href="\/admin\/dashboard"/);assert.doesNotMatch(ah,/href="\/">Accueil</);assert.match(ah,/action="\/logout"/);assert.doesNotMatch(ah,/action="\/login"/);
+ assert.doesNotMatch(ah,/landing-institutional|connected-institutional|hero-chief-message|chef-bouakro-transparent|Mot du chef du village/);assert.match(ah,/connected-home-services/);
  const adminCensus=await req('/recensement',admin);assert.equal(adminCensus.status,200);assert.doesNotMatch(adminCensus.headers.get('set-cookie'),/bk_session=/);assert.match(await adminCensus.text(),/href="\/">Accueil</);
  assert.equal((await req('/',admin)).status,200);
  assert.equal((await req('/admin/dashboard',admin)).status,200);
@@ -690,6 +691,7 @@ test('V1.4.1 : accueil invité et connecté, menu adapté au rôle, retour du re
  const pop=ck(await req('/login','',{mode:'population',head:refForTest(member.id),code})),p=await csrf('/population/dashboard',pop);
  const home=await req('/',pop);assert.equal(home.status,200);assert.equal(home.headers.get('set-cookie'),null);
  const ph=await home.text();assert.match(ph,/href="\/population\/dashboard"/);assert.match(ph,/href="\/population\/mes-informations"/);assert.match(ph,/href="\/population\/assistance"/);assert.match(ph,/href="\/histoire"/);assert.match(ph,/action="\/logout"/);assert.doesNotMatch(ph,/href="\/admin\/|action="\/login"/);assert.doesNotMatch(ph,/class="nav-public-link"/);const memberNav=ph.match(/<nav class="portal-nav" aria-label="Menu principal">([\s\S]*?)<\/nav>/)[1];assert.equal((memberNav.match(/<details class="portal-nav-group/g)||[]).length,3);for(const k of ['dashboard','profil','mes-informations','descendants','propositions','abonnement','cotisations','paiements','demandes','assistance','evenements','projets','courriers'])assert.ok(memberNav.includes('href="/population/'+k+'"'),k);assert.doesNotMatch(ph,/href="\/">Accueil</);
+ assert.doesNotMatch(ph,/landing-institutional|connected-institutional|hero-chief-message|chef-bouakro-transparent|Mot du chef du village/);assert.match(ph,/connected-home-services/);
  assert.match(await (await req('/population/dashboard',pop)).text(),/href="\/"[^>]*>Accueil</);
  const privateCensus=await req('/recensement',pop);assert.equal(privateCensus.status,200);assert.match(await privateCensus.text(),/href="\/">Accueil</);
  assert.match(await (await req('/histoire',pop)).text(),/action="\/logout"/);
@@ -739,7 +741,7 @@ test('V1.4.3 : mot du chef visible, publication administrative et texte sécuris
  const message='Bienvenue aux filles et fils de Bouakro.\n\nEnsemble, bâtissons notre avenir. <script>test</script>';
  assert.equal((await req('/admin/parametres/mot-chef',admin,{csrf:a,chief_message:message,confirmed:'1'})).status,303);
  const pub=await req('/');const markup=await pub.text();assert.match(markup,/Bienvenue aux filles et fils de Bouakro/);assert.match(markup,/&lt;script&gt;test&lt;\/script&gt;/);assert.doesNotMatch(markup,/<script>test<\/script>/);assert.doesNotMatch(markup,/Proposition de message, à valider/);
- const privateHome=await req('/',admin);assert.match(await privateHome.text(),/Modifier le mot du chef/);
+ const privateHome=await req('/',admin);const privateMarkup=await privateHome.text();assert.doesNotMatch(privateMarkup,/Modifier le mot du chef|Bienvenue aux filles et fils de Bouakro|hero-chief-message|chef-bouakro-transparent/);assert.match(privateMarkup,/connected-home-services/);
  assert.equal(db.prepare("SELECT value FROM bk_settings WHERE key='bk:public:chief-message'").get().value,message);
 });
 
@@ -788,7 +790,7 @@ test('V1.4.6 : portrait transparent unique et colonnes non encadrées',async()=>
 
 test('V1.4.8 : maquette institutionnelle compacte, assets originaux et WhatsApp flottant',async()=>{
  const markup=await (await req('/')).text();
- assert.match(markup,/href="\/style\.css\?v=1\.4\.17"/);
+ assert.match(markup,/href="\/style\.css\?v=1\.4\.19"/);
  assert.match(markup,/<\/footer><a class="whatsapp-float no-print" href="https:\/\/wa\.me\/2250777041790"/);
  assert.equal((markup.match(/href="https:\/\/wa\.me\/2250777041790"/g)||[]).length,1);
  assert.match(markup,/src="\/logo-bouakro\.png"/);
@@ -890,4 +892,13 @@ test('V1.4.17 : logo, menu horizontal et déconnexion dans le même en-tête',as
  assert.match(css,/grid-template-areas:"brand navigation account"/);
  assert.match(css,/grid-auto-flow:column/);
  assert.match(css,/border-radius:14px/);
+});
+
+test('V1.4.18 : couleurs, hauteur et arrondis communs aux boutons du menu',()=>{
+ const css=fs.readFileSync(new URL('../public/style.css',import.meta.url),'utf8').split('/* V1.4.18')[1];
+ assert.match(css,/--portal-button-bg:#194d3a/);
+ assert.match(css,/--portal-menu-radius:14px/);
+ assert.match(css,/--portal-menu-height:44px/);
+ assert.match(css,/\.portal-nav-home,[\s\S]*?\.portal-nav-group>summary,[\s\S]*?\.portal-account button\s*\{[\s\S]*?border-radius:var\(--portal-menu-radius\)/);
+ assert.match(css,/\.portal-nav-group\.has-current>summary,[\s\S]*?border-color:var\(--portal-menu-gold\)/);
 });
