@@ -144,3 +144,9 @@ Test dédié au mot du chef : visibilité publique et connectée, accès adminis
 
 ## V1.4.12
 33 tests réussis : séparation du formulaire et du suivi, lien de bannière, consultation publique de la nouvelle route, conservation du jeton de formulaire, refus d'une référence invalide, compatibilité de l'ancien POST de suivi, conservation du nombre de dossiers et protections précédentes. Rendu visuel et production non vérifiés.
+
+## V1.4.13
+33 tests réussis, dont vérification de l'absence des deux boutons dans la zone de suivi et conservation de l'accès Accueil dans le menu. Rendu en production non vérifié.
+
+## V1.4.14
+34 tests automatisés réussis, notamment la présence d'Accueil dans la navigation publique, la suppression du lien de la page courante, les autres liens conservés et l'accès de retour au recensement depuis le suivi. Rendu en production non vérifié.

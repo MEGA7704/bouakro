@@ -361,3 +361,13 @@ Voir `SUIVI-CAHIER-DES-CHARGES.md` pour les limites fonctionnelles. Le texte du 
 - La nouvelle page permet de vérifier l'état d'un dossier avec le numéro REC existant, sans compte. La confirmation de dépôt renvoie aussi vers cette page.
 - La protection CSRF, la limitation des recherches et la confidentialité restent en vigueur. Les anciens formulaires de suivi ouverts avant la mise à jour restent compatibles lors de leur envoi.
 - Aucun changement du schéma ni des bindings D1/KV/R2. Aucune migration.
+
+## V1.4.13
+- Suppression des boutons « Nouveau recensement » et « Accueil » sous le formulaire de suivi (/recensement/suivi), y compris après vérification. Les liens du menu supérieur et les autres fonctionnalités sont conservés. Aucune migration SQL.
+
+## V1.4.14 — Menu public contextuel
+- Accueil reste visible dans la navigation publique, même sur la page d'accueil.
+- Les boutons d'histoire, de nouvelles et de recensement disparaissent lorsque le visiteur consulte la rubrique correspondante. Les autres liens demeurent accessibles.
+- Sur la page indépendante de suivi, le bouton Recensement reste visible pour revenir à la fiche individuelle.
+- Les autres liens des menus publics authentifiés suivent la même logique ; leurs espaces de gestion restent inchangés.
+- Aucune migration SQL ni modification des bindings.

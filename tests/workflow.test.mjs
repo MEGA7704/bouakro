@@ -788,7 +788,7 @@ test('V1.4.6 : portrait transparent unique et colonnes non encadrées',async()=>
 
 test('V1.4.8 : maquette institutionnelle compacte, assets originaux et WhatsApp flottant',async()=>{
  const markup=await (await req('/')).text();
- assert.match(markup,/href="\/style\.css\?v=1\.4\.12"/);
+ assert.match(markup,/href="\/style\.css\?v=1\.4\.14"/);
  assert.match(markup,/<\/footer><a class="whatsapp-float no-print" href="https:\/\/wa\.me\/2250777041790"/);
  assert.equal((markup.match(/href="https:\/\/wa\.me\/2250777041790"/g)||[]).length,1);
  assert.match(markup,/src="\/logo-bouakro\.png"/);
@@ -835,4 +835,25 @@ test('V1.4.11 : portrait réduit en fonction de la hauteur et trois colonnes sur
  assert.match(css,/calc\(100vh - 300px\)/);
  assert.match(css,/max-height:280px/);
  assert.doesNotMatch(css,/overflow(?:-y)?:\s*hidden/);
+});
+
+test('V1.4.14 : menu public masque la page courante, Accueil toujours accessible',async()=>{
+ const routes=['/','/histoire','/evenements','/recensement','/recensement/suivi','/recuperation-code'];
+ const getNav=async(path,cookie='')=>{
+  const response=await req(path,cookie);assert.equal(response.status,200);
+  return (await response.text()).match(/<nav aria-label="Navigation publique">([\s\S]*?)<\/nav>/)[1];
+ };
+ for(const path of routes){
+  const nav=await getNav(path);
+  assert.match(nav,/<a class="nav-home" href="\/">Accueil<\/a>/,path);
+  for(const href of ['/histoire','/evenements','/recensement']){
+   const shown=nav.includes('href="'+href+'"');
+   assert.equal(shown,path!==href,path+' -> '+href);
+  }
+ }
+ const admin=ck(await req('/login','',{mode:'admin',email:env.ADMIN_EMAIL,password:env.ADMIN_PASSWORD}));
+ const nav=await getNav('/histoire',admin);
+ assert.doesNotMatch(nav,/href="\/histoire"/);
+ assert.match(nav,/href="\/">Accueil/);
+ assert.match(nav,/href="\/evenements"/);
 });

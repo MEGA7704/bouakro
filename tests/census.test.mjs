@@ -219,6 +219,9 @@ test('V1.4.12 : bannière centrée, suivi indépendant et compatibilité de l’
  assert.match(tracking,/<h1>Vérifier l’état de mon recensement<\/h1>/);
  assert.match(tracking,/action="\/recensement\/suivi" class="census-track-form"/);
  assert.doesNotMatch(tracking,/name="census_version"|census-section-1/);
+ assert.doesNotMatch(tracking,/Nouveau recensement|census-tracking-actions/);
+ assert.doesNotMatch(tracking.match(/<main[^>]*>[\s\S]*?<\/main>/)[0],/href="\/"|href="\/recensement"/);
+ assert.match(tracking,/<header[\s\S]*?href="\/"[^>]*>Accueil<\/a>/);
  const csrf=token(tracking,'census_csrf');
  assert.equal(csrf,token(form,'census_csrf'));
  const count=db.prepare('SELECT count(*) n FROM bk_census').get().n;

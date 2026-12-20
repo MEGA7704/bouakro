@@ -1197,8 +1197,36 @@ aside .brand-seal,.home-footer .brand-seal{padding:4px;background:#fff}
 .census-banner .census-banner-follow:focus-visible {outline:2px solid #fff;outline-offset:3px}
 .census-tracking-page {max-width:900px;margin-top:28px}
 .census-tracking-page .census-track-head h1 {font-size:clamp(22px,3vw,30px);line-height:1.2;margin:0 0 10px;color:var(--dark)}
-.census-tracking-page .census-tracking-actions {justify-content:center;flex-wrap:wrap}
 @media(max-width:620px) {
   .census-banner .census-banner-follow {width:100%;max-width:300px}
   .census-tracking-page {margin-top:16px}
+}
+
+/* V1.4.14 — Menu public cohérent, Accueil toujours visible. */
+.home .public-head nav .nav-home {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  text-decoration:none;
+  font-family:Georgia,'Times New Roman',serif;
+  font-size:15px;
+  font-weight:700;
+  padding:10px 16px;
+  border:1px solid #145642;
+  background:#fff;
+  color:#064332;
+  border-radius:9px;
+  text-align:center;
+}
+.home .public-head nav .nav-home:hover {background:#f0f4ed}
+@media(min-width:960px) and (max-width:1200px) {
+  .home .public-head nav {gap:8px}
+  .home .public-head nav .nav-home,
+  .home .public-head nav .nav-public-link,
+  .home .public-head nav .nav-census,
+  .home .public-head nav .nav-login {padding-inline:11px;font-size:14px}
+}
+@media(max-width:620px) {
+  .home .public-head nav .nav-home {font-size:12px;min-height:40px;padding:8px 13px}
+  .home .public-head nav .nav-login {grid-column:1/-1}
 }
